@@ -37,4 +37,14 @@ The correspondent adapter streams one member at a time, disables external entiti
 
 Address comparisons are trimmed and lowercased, while display-name casing is preserved. Name-only keys are explicitly lower confidence. Direction uses only ignored `mail-identities.json`: sent means self sender plus a non-self recipient; received means non-self sender plus a self recipient; self means every usable envelope address is self; mixed captures both self and non-self patterns not fitting those rules; otherwise direction is unknown. Alias candidates are never merged automatically.
 
+## Unicode audit and manual identity checkpoint
+
+The existing 8,046-row correspondent index was audited without rereading the full OLM. Across display names, addresses, and folder paths, the audit found zero instances of U+FFFD, U+00C5, U+00E5, U+00C3, U+00C2, the common `â` prefix, combining marks, non-breaking spaces, zero-width characters, disallowed controls, malformed surrogates, or non-NFC strings. Four display-name strings would change under NFKC, but NFKC is diagnostic only. Eight display-name strings and 22 address strings matched the coarse repeated-character diagnostic.
+
+A capped source comparison opened only eight selected message entries. Seven repeated-character display-name hashes matched the raw XML exactly; one did not match a raw envelope-name hash and remains a manual normalization-path review item. The report generator introduced no additional display-name transformation. No exact reversible mojibake or NFC repair was available, and no address changed. The normalized private index preserves `rawName`, the normalized display name, and normalization metadata for every name.
+
+The identity review contains 1,014 candidates with every selection set to false. Direction remains unknown until Jason manually selects owned addresses and explicitly applies the review. Person mapping likewise uses only a private validated map; candidate groups never imply or cause a merge. The sanitized-review generator removes names, addresses, domains, folders, identifiers, paths, raw timestamps, notes, and reveal data while retaining counts and stable masks.
+
+Google Takeout archives are a separate future source and were not inspected, inventoried, or processed during this phase.
+
 Subjects, attachment contents, calendar/contact/task/note payloads, bodies, message HTML, sentiment, automatic person matching, semantic interpretation, Gmail/MBOX merge, cloud/AI processing, and GhostLynks export remain outside this boundary.

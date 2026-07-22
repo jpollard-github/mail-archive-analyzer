@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "people": [
+    {
+      "personId": "person-example",
+      "displayName": "Example Person",
+      "addressKeys": ["person@example.invalid", "person.old@example.invalid"],
+      "notes": "Optional private note"
+    }
+  ]
+}

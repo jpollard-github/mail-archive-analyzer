@@ -1,4 +1,11 @@
-export type NormalizedMailbox = { name?: string; address?: string; normalizedAddress?: string; domain?: string };
+export type DisplayNameNormalization = {
+  raw: string;
+  normalized: string;
+  changed: boolean;
+  reason?: 'unicode-nfc' | 'reversible-utf8-latin1-mojibake' | 'trim-whitespace';
+  confidence: 'exact-reversible' | 'normalization-only' | 'unchanged';
+};
+export type NormalizedMailbox = { rawName?: string; name?: string; address?: string; normalizedAddress?: string; domain?: string; nameNormalization?: Omit<DisplayNameNormalization, 'raw' | 'normalized'> };
 export type MessageDirection = 'sent' | 'received' | 'self' | 'mixed' | 'unknown';
 export type MessageCorrespondentRecord = {
   sourceEntryPath: string;

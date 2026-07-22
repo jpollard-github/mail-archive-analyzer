@@ -33,10 +33,11 @@
 ## Next metadata phase 3: correspondents and direction
 
 - [x] Fixture-first correspondent field probe
-- [x] Private mailbox identity configuration
+- [ ] Private mailbox identity configuration
 - [x] Sender and recipient metadata extraction
 - [x] Deterministic address normalization
-- [x] Message direction classification
+- [x] Message direction classification implementation
+- [ ] Configured direction results
 - [x] Correspondent timeline analysis
 - [x] Dormant-return analysis
 - [x] Long-running correspondence analysis
@@ -45,6 +46,25 @@
 - [ ] Manual identity candidate review
 - [ ] Manual alias review
 - [ ] Manual review of correspondent report
+
+## Metadata phase 3.1: identity, Unicode, and person mapping
+
+- [x] Trace suspicious Unicode to raw XML, NDJSON, or report layer
+- [x] Produce private and sanitized Unicode audits
+- [x] Implement conservative reversible display-name normalization
+- [x] Preserve raw and normalized display names
+- [x] Prepare private identity review
+- [ ] Manually select Jason-owned addresses
+- [ ] Apply and validate `mail-identities.json`
+- [ ] Recompute message direction without rereading the OLM
+- [x] Add fictional person-email map example
+- [ ] Validate private person-email map
+- [x] Generate person mapping candidates without auto-merging
+- [ ] Produce person-level private summary
+- [ ] Regenerate private reports
+- [ ] Produce sanitized shareable review pack
+- [ ] Manually inspect unresolved Unicode cases
+- [ ] Manually review identity and person mappings
 
 ## Deferred
 

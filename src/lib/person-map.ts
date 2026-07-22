@@ -1,0 +1,35 @@
+import { createReadStream } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createInterface } from 'node:readline';
+import { parseSourceDateParts } from './source-date-parts.js';
+import { atomicPrivateJson, loadSelfAddresses } from './identity-workflow.js';
+import type { MessageCorrespondentRecord, MessageDirection } from '../model/correspondent-metadata.js';
+
+const ADDRESS = /^[^\s<>@]+@[^\s<>@]+$/;
+export type PersonMap = { version: number; people: Array<{ personId: string; displayName: string; addressKeys: string[]; notes?: string; sharedMailbox?: boolean; allowUnknownAddressKeys?: boolean }> };
+
+export async function validatePersonMap(mapPath: string, summaryPath: string, identitiesPath?: string): Promise<{ people: number; addressKeys: number; unknownAddressWarnings: number; sharedAddressKeys: number }> {
+  const map = JSON.parse(await readFile(mapPath, 'utf8')) as PersonMap; if (map.version !== 1 || !Array.isArray(map.people)) throw new Error('Invalid person map format.');
+  const summary = JSON.parse(await readFile(summaryPath, 'utf8')) as { correspondentTimelines: Array<{ key: string }> }; const known = new Set(summary.correspondentTimelines.map((row) => row.key)); const self = identitiesPath ? await loadSelfAddresses(identitiesPath) : new Set<string>();
+  const personIds = new Set<string>(); const owners = new Map<string, Array<{ personId: string; shared: boolean }>>(); let warnings = 0;
+  for (const person of map.people) { if (!person.personId.trim() || personIds.has(person.personId)) throw new Error('Person IDs must be non-empty and unique.'); personIds.add(person.personId); for (const raw of person.addressKeys) { const key = raw.trim().toLocaleLowerCase('en-US'); if (!ADDRESS.test(key)) throw new Error('Person mappings require normalized address keys.'); if (self.has(key)) throw new Error('A configured self-identity cannot be mapped as another person.'); if (!known.has(key)) { if (!person.allowUnknownAddressKeys) warnings += 1; } const values = owners.get(key) ?? []; values.push({ personId: person.personId, shared: person.sharedMailbox === true }); owners.set(key, values); } }
+  for (const values of owners.values()) if (values.length > 1 && !values.every((value) => value.shared)) throw new Error('An address key has multiple owners without an explicit shared-mailbox exception.');
+  return { people: map.people.length, addressKeys: owners.size, unknownAddressWarnings: warnings, sharedAddressKeys: [...owners.values()].filter((values) => values.length > 1).length };
+}
+
+export async function preparePersonCandidates(aliasPath: string, summaryPath: string, outputPath: string): Promise<{ candidates: number; outputPath: string }> {
+  const aliases = JSON.parse(await readFile(aliasPath, 'utf8')) as { candidates: Array<{ reason: string; keys: string[] }> }; const summary = JSON.parse(await readFile(summaryPath, 'utf8')) as { correspondentTimelines: Array<{ key: string; multipleDisplayNameVariants: boolean }> }; const candidates = aliases.candidates.map((candidate, index) => ({ maskedId: `Candidate-${String(index + 1).padStart(3, '0')}`, reason: candidate.reason, addressKeys: candidate.keys, accepted: false }));
+  for (const row of summary.correspondentTimelines.filter((item) => item.multipleDisplayNameVariants && !candidates.some((candidate) => candidate.addressKeys.includes(item.key)))) candidates.push({ maskedId: `Candidate-${String(candidates.length + 1).padStart(3, '0')}`, reason: 'same-address-multiple-display-names', addressKeys: [row.key], accepted: false });
+  await atomicPrivateJson(outputPath, { version: 1, instructions: 'Candidates are evidence for manual review only; no merge is implied or applied.', candidates }); return { candidates: candidates.length, outputPath };
+}
+
+type PersonAccumulator = { personId: string; displayName: string; memberAddressKeyCount: number; total: number; directions: Record<MessageDirection, number>; months: Set<number>; folders: Set<string> };
+const monthKey = (index: number): string => `${String(Math.floor(index / 12)).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`;
+export async function summarizePeople(inputPath: string, mapPath: string): Promise<Record<string, unknown>> {
+  const map = JSON.parse(await readFile(mapPath, 'utf8')) as PersonMap; const keyOwners = new Map<string, string[]>(); const people = new Map<string, PersonAccumulator>();
+  for (const person of map.people) { people.set(person.personId, { personId: person.personId, displayName: person.displayName, memberAddressKeyCount: person.addressKeys.length, total: 0, directions: { sent: 0, received: 0, self: 0, mixed: 0, unknown: 0 }, months: new Set(), folders: new Set() }); for (const key of person.addressKeys) { const owners = keyOwners.get(key) ?? []; owners.push(person.personId); keyOwners.set(key, owners); } }
+  let rows = 0; let unmappedAppearances = 0; const paths = new Set<string>(); const lines = createInterface({ input: createReadStream(inputPath, { encoding: 'utf8' }), crlfDelay: Infinity });
+  for await (const line of lines) { if (!line.trim()) continue; const record = JSON.parse(line) as MessageCorrespondentRecord; if (paths.has(record.sourceEntryPath)) throw new Error('Duplicate source identity detected.'); paths.add(record.sourceEntryPath); rows += 1; const observed = record.recordedAt ? parseSourceDateParts(record.recordedAt) : undefined; const personIds = new Set<string>(); for (const key of record.correspondentKeys) { const owners = keyOwners.get(key); if (!owners) unmappedAppearances += 1; else owners.forEach((owner) => personIds.add(owner)); } for (const personId of personIds) { const person = people.get(personId); if (!person) continue; person.total += 1; person.directions[record.direction] += 1; person.folders.add(record.folderPath); if (observed) person.months.add(observed.year * 12 + observed.month - 1); } }
+  const rowsOut = [...people.values()].sort((a, b) => a.personId.localeCompare(b.personId)).map((person) => { const months = [...person.months].sort((a, b) => a - b); let gap = 0; let revivals = 0; for (let index = 1; index < months.length; index += 1) { const value = (months[index] ?? 0) - (months[index - 1] ?? 0) - 1; gap = Math.max(gap, value); if (value >= 12) revivals += 1; } return { personId: person.personId, displayName: person.displayName, memberAddressKeyCount: person.memberAddressKeyCount, totalMessageAppearances: person.total, ...(months[0] === undefined ? {} : { firstObservedYearMonth: monthKey(months[0]) }), ...(months.at(-1) === undefined ? {} : { lastObservedYearMonth: monthKey(months.at(-1) ?? 0) }), activeMonthCount: months.length, activeYearCount: new Set(months.map((month) => Math.floor(month / 12))).size, directionCounts: person.directions, longestInactivityGapMonths: gap, revivalCount: revivals, foldersObservedCount: person.folders.size }; });
+  return { version: 1, totalMessageRows: rows, people: rowsOut, unmappedAddressAppearances: unmappedAppearances, reconciliation: { uniqueSourceEntryPaths: paths.size, passed: paths.size === rows } };
+}

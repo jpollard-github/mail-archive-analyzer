@@ -10,6 +10,7 @@ const messageXmlPattern = /^message_\d{5}\.xml$/i;
 const safePrivateExamples = new Set([
   'private-data/correspondent-aliases.example.json',
   'private-data/mail-identities.example.json',
+  'private-data/person-email-map.example.json',
 ]);
 
 export function assertSafeReviewPath(path: string): void {

@@ -7,6 +7,7 @@
 ## Privacy
 
 - `jason.olm` and everything under `private-data/` are private.
+- Treat Google Takeout archives under `private-data/` as out of scope: do not list, inspect, rename, extract, inventory, or process them without a future explicit request.
 - Never commit, archive, copy into fixtures, expose, upload, transmit, or print email contents.
 - Everything under `working/` is private and ignored.
 - Treat every generated inventory, summary, and report under `working/` as private even when it contains aggregates only.
@@ -29,6 +30,9 @@
 - Preserve offset-unknown timestamps as timezone-unknown. Never append `Z` or convert them through JavaScript `Date`.
 - Keep activity reporting descriptive. Do not infer relationships, life chapters, diagnoses, work periods, or emotional states.
 - Never merge correspondent identities automatically. Manual alias mappings and candidate reviews remain private and ignored.
+- Preserve raw display names. Apply only NFC, trimming, or an exact reversible UTF-8/Latin-1 mojibake repair; never globally replace suspicious characters or mutate addresses.
+- Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
+- Sanitized review exports must contain stable masked IDs, no reveal payload, and pass a private-value scan before being described as shareable.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

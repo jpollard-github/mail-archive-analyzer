@@ -24,6 +24,14 @@ Use Node.js 24.16.0 and npm: `nvm use`, `npm install`, then `npm run verify`.
 - `npm run archive:correspondents -- private-data/jason.olm` streams a separate private envelope index without changing the minimal metadata index.
 - `npm run analyze:correspondents` writes private correspondent timelines, deterministic indicators, and manual-review candidates.
 - `npm run report:correspondents` writes a self-contained private correspondent report with correspondent and folder reveal controls off by default.
+- `npm run audit:correspondent-unicode` audits names, addresses, and folders and performs a capped hash-only source comparison for suspicious display names.
+- `npm run normalize:correspondent-names` preserves raw display names and applies only trimming, NFC, or exact reversible mojibake repair into a separate private index.
+- `npm run identities:prepare-review` creates a private, entirely unselected identity checklist for manual editing.
+- `npm run identities:apply-review` validates explicit selections and creates the ignored identity configuration; it never chooses addresses.
+- `npm run analyze:direction` recomputes direction from the normalized index without rereading the OLM.
+- `npm run people:validate-map` validates a manual private person/address map and prepares non-binding candidates.
+- `npm run analyze:people` runs only after a real person map and identity configuration validate.
+- `npm run export:sanitized-review` creates a masked, reveal-free review directory after a fail-closed privacy scan.
 - `npm run mail:report -- private-data/jason.olm` refreshes the inventory, activity summary, and report without rerunning message extraction.
 - `npm run verify:fast` runs lint and strict TypeScript checks.
 - `npm run verify` also runs synthetic-fixture tests.
@@ -47,4 +55,6 @@ The raw OLM is the private source of truth. The archive-family inventory uses on
 
 Direction is classified only from addresses explicitly placed in ignored `private-data/mail-identities.json`; without that file it remains `unknown`. Fictional configuration formats are provided in the committed `.example.json` files. Alias candidates are review suggestions only, and distinct addresses are never automatically merged.
 
-The reports remain descriptive: archive composition, time/folder activity, and correspondent observations. Private names, addresses, domains, and folder names appear only in ignored outputs and start masked. Subject vocabulary, attachment content, message-body analysis, sentiment or psychological interpretation, automatic person matching, Gmail/MBOX merge, cloud/AI processing, and GhostLynks export remain deferred.
+Display-name Unicode is audited rather than globally replaced. Raw values are retained in the private normalized index. Automatic mojibake repair requires an exact Latin-1/UTF-8 round trip and fewer known markers; legitimate accents and a lone `Å` are left alone. NFKC is diagnostic only. Identity ownership and person/address mappings are manual decisions.
+
+The reports remain descriptive: archive composition, time/folder activity, and correspondent observations. Private names, addresses, domains, and folder names appear only in ignored outputs and start masked. Sanitized exports remove all reveal payloads and retain stable masked relationships. Google Takeout/Gmail remains a separate future source and is not inspected in this phase. Subject vocabulary, attachment content, message-body analysis, sentiment or psychological interpretation, automatic person matching, cloud/AI processing, and GhostLynks export remain deferred.
