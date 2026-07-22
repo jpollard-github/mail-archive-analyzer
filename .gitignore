@@ -3,7 +3,11 @@ dist/
 coverage/
 repo-reviews/
 working/
-private-data/
+private-data/*
+!private-data/mail-identities.example.json
+!private-data/correspondent-aliases.example.json
+private-data/mail-identities.json
+private-data/correspondent-aliases.json
 extracted-data/
 normalized-data/
 reports/

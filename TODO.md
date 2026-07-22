@@ -30,6 +30,22 @@
 - [ ] Manual review of archive-family classifications
 - [ ] Manual review of the generated report
 
+## Next metadata phase 3: correspondents and direction
+
+- [x] Fixture-first correspondent field probe
+- [x] Private mailbox identity configuration
+- [x] Sender and recipient metadata extraction
+- [x] Deterministic address normalization
+- [x] Message direction classification
+- [x] Correspondent timeline analysis
+- [x] Dormant-return analysis
+- [x] Long-running correspondence analysis
+- [x] Bulk-source candidate indicators
+- [x] Private masked correspondent report
+- [ ] Manual identity candidate review
+- [ ] Manual alias review
+- [ ] Manual review of correspondent report
+
 ## Deferred
 
 - [ ] Sender and domain analysis
@@ -39,6 +55,7 @@
 - [ ] Message-body analysis (requires an explicit privacy decision)
 - [x] Local HTML report
 - [ ] GhostLynks export experiment
+- [ ] Gmail/MBOX merge
 - [ ] AI analysis, cloud storage, or public reporting (requires an explicit future request)
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "identities": [
+    {
+      "label": "Primary mailbox",
+      "addresses": ["jason@example.invalid"],
+      "aliases": ["jp@example.invalid"]
+    }
+  ]
+}

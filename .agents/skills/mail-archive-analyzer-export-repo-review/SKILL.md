@@ -10,6 +10,6 @@ description: Export this mail-archive-analyzer repository for source review whil
 3. Run only `npm run zip:repo-review` to create the ZIP. Do not invoke the TypeScript script directly or add ad hoc files.
 4. Parse the JSON output and require a relative path under `repo-reviews/` ending in `.zip`.
 5. Inspect the exact ZIP with `unzip -Z1 <validated-path>`.
-6. Fail if the listing contains `private-data/`, `working/`, `.olm`, `.pst`, `.ost`, `.mbox`, NDJSON/JSONL records, extracted messages, generated reports, dependencies, build output, or another review archive.
+6. Fail if the listing contains anything under `private-data/` except the two fictional committed files `mail-identities.example.json` and `correspondent-aliases.example.json`. Also fail on `working/`, `.olm`, `.pst`, `.ost`, `.mbox`, NDJSON/JSONL records, extracted messages, generated reports, dependencies, build output, or another review archive.
 7. On macOS only, reveal the validated ZIP itself with `open -R <validated-path>`. Never reveal or open a mail archive.
 8. Report the ZIP path, byte size, file count, privacy-check result, and Finder status. Do not commit the ZIP.

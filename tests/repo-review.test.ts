@@ -6,12 +6,12 @@ import test from 'node:test';
 import { assertSafeReviewPath, validateReviewFiles } from '../scripts/repo-review.js';
 
 void test('privacy boundary rejects private and mail archive paths', () => {
-  const rejected = ['private-data/jason.olm', 'working/folder-summary.json', 'working/message-metadata.ndjson', 'working/year-summary.json', 'working/archive-family-summary.json', 'working/activity-summary.json', 'working/mail-activity-report.html', 'working/.mail-activity-report.html.tmp', 'repo-reviews/old.zip', 'reports/mail.json', 'data/messages.ndjson', 'archive.PST', 'fixture/message_00001.xml', 'fixture/com.microsoft.__Messages/Inbox/file.xml', 'tests/__pycache__/test.pyc', 'data/private.tmp', '../outside.txt', '/absolute/file.txt'];
+  const rejected = ['private-data/jason.olm', 'private-data/mail-identities.json', 'private-data/correspondent-aliases.json', 'working/folder-summary.json', 'working/message-metadata.ndjson', 'working/message-correspondents.ndjson', 'working/correspondent-summary.json', 'working/correspondent-alias-review.json', 'working/identity-candidates.json', 'working/mail-correspondent-report.html', 'working/year-summary.json', 'working/archive-family-summary.json', 'working/activity-summary.json', 'working/mail-activity-report.html', 'working/.mail-activity-report.html.tmp', 'repo-reviews/old.zip', 'reports/mail.json', 'data/messages.ndjson', 'archive.PST', 'fixture/message_00001.xml', 'fixture/com.microsoft.__Messages/Inbox/file.xml', 'tests/__pycache__/test.pyc', 'data/private.tmp', '../outside.txt', '/absolute/file.txt'];
   for (const path of rejected) assert.throws(() => assertSafeReviewPath(path), path);
 });
 
 void test('privacy boundary allows ordinary repository files', () => {
-  for (const path of ['README.md', 'src/cli/inspect-archive.ts', 'package.json']) assert.doesNotThrow(() => assertSafeReviewPath(path), path);
+  for (const path of ['README.md', 'src/cli/inspect-archive.ts', 'package.json', 'private-data/mail-identities.example.json', 'private-data/correspondent-aliases.example.json']) assert.doesNotThrow(() => assertSafeReviewPath(path), path);
 });
 
 void test('selection is unique, sorted, and limited to regular files', async (context) => {

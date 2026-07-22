@@ -7,11 +7,16 @@ const forbiddenDirectoryNames = new Set([
 ]);
 const forbiddenExtensions = new Set(['.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst', '.pyc', '.tmp']);
 const messageXmlPattern = /^message_\d{5}\.xml$/i;
+const safePrivateExamples = new Set([
+  'private-data/correspondent-aliases.example.json',
+  'private-data/mail-identities.example.json',
+]);
 
 export function assertSafeReviewPath(path: string): void {
   if (path.length === 0 || isAbsolute(path) || path.includes('\\')) throw new Error(`Unsafe repository-review path: ${path}`);
   const components = path.split('/');
   if (components.some((component) => component === '' || component === '..')) throw new Error(`Unsafe repository-review path: ${path}`);
+  if (safePrivateExamples.has(path)) return;
   const forbiddenDirectory = components.find((component) => forbiddenDirectoryNames.has(component.toLowerCase()));
   if (forbiddenDirectory !== undefined) throw new Error(`Forbidden repository-review directory: ${path}`);
   if (forbiddenExtensions.has(extname(path).toLowerCase())) throw new Error(`Forbidden repository-review file extension: ${path}`);

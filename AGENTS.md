@@ -13,8 +13,9 @@
 - Use no external APIs or cloud services for mail data.
 - Do no AI processing of email contents without an explicit future request.
 - Keep body extraction off by default.
-- Keep subject, person, address, recipient, attachment name/content, calendar content, body, message HTML, and excerpt extraction off by default.
-- Keep real folder names inside ignored private outputs. The local HTML report must mask them by default on every load.
+- Keep subject, attachment name/content, calendar content, body, message HTML, and excerpt extraction off by default. Correspondent envelope fields are allowed only through the narrow private adapter and ignored outputs.
+- Keep real folder, correspondent, address, and domain values inside ignored private outputs. Local HTML reports must mask them by default on every load.
+- Classify direction only from explicit addresses in ignored `private-data/mail-identities.json`; never infer ownership from frequency.
 - Use only synthetic fixtures in tests.
 - Never place real names, addresses, subjects, folder inventories, or message excerpts in committed tests or documentation.
 
@@ -27,6 +28,7 @@
 - Inventory archive families from ZIP central-directory metadata only; do not open members for composition accounting.
 - Preserve offset-unknown timestamps as timezone-unknown. Never append `Z` or convert them through JavaScript `Date`.
 - Keep activity reporting descriptive. Do not infer relationships, life chapters, diagnoses, work periods, or emotional states.
+- Never merge correspondent identities automatically. Manual alias mappings and candidate reviews remain private and ignored.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

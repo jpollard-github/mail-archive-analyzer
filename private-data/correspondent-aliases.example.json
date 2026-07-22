@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "aliases": [
+    {
+      "canonicalKey": "person@example.invalid",
+      "memberKeys": ["person@example.invalid", "person.alias@example.invalid"]
+    }
+  ]
+}

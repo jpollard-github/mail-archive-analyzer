@@ -1,6 +1,6 @@
 # OLM parser feasibility spike
 
-Status: folder enumeration, central-directory composition, minimal sent-time/Message-ID extraction, and descriptive time/folder reporting proven; richer metadata remains deferred.
+Status: folder enumeration, central-directory composition, minimal time metadata, envelope correspondent extraction, and descriptive private reporting proven; content parsing remains deferred.
 
 ## Proven locally
 
@@ -29,4 +29,12 @@ The single bulk pass discovered and wrote 8,046 unique rows: 8,041 complete, fiv
 
 TypeScript now lexically validates recorded year, month, day, and clock components without constructing a JavaScript `Date`. The private activity summary and self-contained HTML report use only time, folder, extraction-status, and archive-family aggregates. Real folder names remain only in ignored private outputs and are masked by default whenever the report opens. The report makes no network requests and embeds no Message-IDs, source entry paths, raw timestamps, subjects, people, addresses, attachment data, calendar content, bodies, message HTML, or excerpts.
 
-The next metadata experiment, if requested, is to decide whether another non-content field is valuable enough to add. Sender/domain analysis, correspondents, subjects, attachments, calendar contents, bodies, message HTML, semantic interpretation, and GhostLynks export remain outside this boundary.
+## Proven correspondent envelope mapping
+
+A deterministic 75-message probe established the envelope structure without printing values. It included all five records that were partial in the earlier minimal index. Each sampled document used the `emails/email` root shape and parsed successfully. `OPFMessageCopySenderAddress` and the `OPFMessageCopyToAddresses`, `OPFMessageCopyCCAddresses`, `OPFMessageCopyBCCAddresses`, and `OPFMessageCopyReplyToAddresses` containers hold `emailAddress` elements. Mailbox values are stored in the generic attributes `OPFContactEmailAddressName`, `OPFContactEmailAddressAddress`, and `OPFContactEmailAddressType`. The sample observed sender containers in 73 records, To containers in 74, CC in three, BCC in zero, and Reply-To in 17. It also observed `OPFMessageCopyThreadIndex` in all 75, but thread and reply-to values are not retained in this phase.
+
+The correspondent adapter streams one member at a time, disables external entities, ignores all non-envelope text, and writes a separate private index without altering `message-metadata.ndjson`. The single bulk pass wrote all 8,046 rows: 7,984 complete, 62 partial, and zero failed; 7,998 had a sender, 8,033 had recipients, and 8,045 had at least one correspondent key. No private identity configuration existed, so all 8,046 directions correctly remain `unknown`.
+
+Address comparisons are trimmed and lowercased, while display-name casing is preserved. Name-only keys are explicitly lower confidence. Direction uses only ignored `mail-identities.json`: sent means self sender plus a non-self recipient; received means non-self sender plus a self recipient; self means every usable envelope address is self; mixed captures both self and non-self patterns not fitting those rules; otherwise direction is unknown. Alias candidates are never merged automatically.
+
+Subjects, attachment contents, calendar/contact/task/note payloads, bodies, message HTML, sentiment, automatic person matching, semantic interpretation, Gmail/MBOX merge, cloud/AI processing, and GhostLynks export remain outside this boundary.
