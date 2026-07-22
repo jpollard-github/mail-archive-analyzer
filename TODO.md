@@ -77,7 +77,8 @@
 - [ ] Message-body analysis (requires an explicit privacy decision)
 - [x] Local HTML report
 - [ ] GhostLynks export experiment
-- [ ] Gmail source bridge and optional future canonical linking
+- [x] Gmail source bridge
+- [ ] Optional future canonical cross-source linking — intentionally deferred and not currently worthwhile without a specific future question
 - [ ] AI analysis, cloud storage, or public reporting (requires an explicit future request)
 
 ## External source phase: Gmail Takeout bridge
@@ -97,9 +98,13 @@
 - [x] Compare 2017 through 2019 coverage
 - [x] Generate private Gmail coverage report
 - [x] Generate sanitized Gmail review
-- [ ] Manually review label classification
-- [ ] Manually review overlap and collision counts
-- [ ] Decide whether canonical cross-source linking is worthwhile
+- [x] Add bounded parse, direction, and overlap closeout diagnostics
+- [x] Correct overlap-adjusted count terminology
+- [x] Include private Gmail labels in the sanitized fail-closed scan
+- [x] Manually review label classification
+- [x] Manually review overlap and collision counts
+- [x] Visually review the private Gmail coverage report
+- [x] Decide whether canonical cross-source linking is worthwhile: intentionally defer it unless a specific future question justifies the work
 
 ### Deferred Google Calendar source adapter
 

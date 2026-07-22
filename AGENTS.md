@@ -34,7 +34,7 @@
 - Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
 - Sanitized review exports must contain stable masked IDs, no reveal payload, and pass a private-value scan before being described as shareable.
 - Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
-- Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule; lower-bound combined counts are not canonical merges.
+- Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule. The exact-overlap-adjusted row count subtracts confirmed pairs only and is not a canonical distinct-message count.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

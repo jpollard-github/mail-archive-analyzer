@@ -1,0 +1,6 @@
+import { resolve } from 'node:path';
+import { analyzeGmailCloseout } from '../lib/gmail-closeout.js';
+
+const result = await analyzeGmailCloseout({ metadata: resolve('working/gmail-message-metadata.ndjson'), directed: resolve('working/gmail-message-directed.ndjson'), overlap: resolve('working/gmail-outlook-overlap.json'), identities: resolve('private-data/mail-identities.json'), output: resolve('working/gmail-closeout-diagnostics.json') });
+const parse = result.parseDiagnostics as Record<string, unknown>; const direction = result.directionDiagnostics as Record<string, unknown>; const overlap = result.overlapDiagnostics as Record<string, unknown>;
+console.log(JSON.stringify({ outputPath: 'working/gmail-closeout-diagnostics.json', totalRows: parse.totalRows, parseStatusCounts: parse.parseStatusCounts, warningCounts: parse.warningCounts, partialOnlyConservativeAddressWarnings: parse.partialOnlyConservativeAddressWarnings, missing: parse.missing, malformedOrOverlongHeaderRecords: parse.malformedOrOverlongHeaderRecords, directionCounts: direction.directionCounts, unknownReasonCounts: direction.unknownReasonCounts, exactMatchedRecordPairs: overlap.exactMatchedRecordPairs, reconciliation: 'passed' }));

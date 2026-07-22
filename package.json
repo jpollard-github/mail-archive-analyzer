@@ -22,6 +22,7 @@
     "analyze:gmail-direction": "node --import tsx src/cli/analyze-gmail-direction.ts",
     "analyze:gmail-overlap": "node --import tsx src/cli/analyze-gmail-overlap.ts",
     "analyze:gmail-coverage": "node --import tsx src/cli/analyze-gmail-coverage.ts",
+    "analyze:gmail-closeout": "node --import tsx src/cli/analyze-gmail-closeout.ts",
     "report:gmail-coverage": "node --import tsx src/cli/generate-gmail-coverage-report.ts",
     "archive:inventory": "python3 scripts/olm_inventory.py",
     "analyze:years": "node --import tsx src/cli/summarize-years.ts",
