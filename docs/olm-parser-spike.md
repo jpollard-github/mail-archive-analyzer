@@ -1,6 +1,6 @@
 # OLM parser feasibility spike
 
-Status: folder enumeration proven; full metadata parsing remains unresolved.
+Status: folder enumeration and minimal sent-time/Message-ID extraction proven; richer metadata remains deferred.
 
 ## Proven locally
 
@@ -19,4 +19,10 @@ No candidate package, native binary, system-wide software, or production depende
 
 ## Remaining blocker and next experiment
 
-Folder enumeration is resolved, but normalized message metadata is not. The best next experiment is a fixture-first, streaming reader for selected XML entries using a reviewed local ZIP library or a narrowly scoped OLMReader spike. It must prove date/message-ID extraction on synthetic data, then on a very small number of real entries without printing content, before any bulk pass.
+The Python 3.12.5 standard-library adapter streams each selected ZIP member directly through SAX. It retains character data only for `OPFMessageCopySentTime` and `OPFMessageCopyMessageID`; external entities are disabled. It never extracts the ZIP, retains a message tree, or stores subject, participant, attachment, body, HTML, or excerpt fields.
+
+A deterministic 50-entry real-archive probe covered the full sorted list, the sole message-bearing root, and a nested-folder message. The archive has two message roots, but the `Local` root has no message entries, so it cannot contribute a sampled message. All 50 XML documents parsed; both candidate elements were present in all 50. XML sizes ranged from 4,198 to 401,004 uncompressed bytes with a 40,749.68-byte average. All 50 sampled sent times were ISO-like date-times without an explicit timezone.
+
+The single bulk pass discovered and wrote 8,046 unique rows: 8,041 complete, five partial, and zero failed. Sent time was present in 8,042 rows and Message-ID in 8,045. Folder totals reconciled exactly with all 267 folders and 8,046 prior message counts. The observed unambiguous year range is 2007–2026; timestamps without offsets remain marked `unknown` and are not treated as UTC.
+
+The next metadata experiment, if requested, is to decide whether another non-content field is valuable enough to add. Correspondents, subjects, attachments, bodies, HTML, and semantic interpretation remain outside this boundary.

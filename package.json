@@ -7,12 +7,16 @@
   "scripts": {
     "archive:inspect": "node --import tsx src/cli/inspect-archive.ts",
     "archive:folders": "node --import tsx src/cli/summarize-folders.ts",
+    "archive:metadata:probe": "python3 scripts/olm_metadata.py probe",
+    "archive:metadata": "python3 scripts/olm_metadata.py extract",
+    "analyze:years": "node --import tsx src/cli/summarize-years.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
+    "test:python": "python3 -m unittest discover -s tests/python -p 'test_*.py'",
     "zip:repo-review": "node --import tsx scripts/zip-repo-review.ts",
     "verify:fast": "npm run lint && npm run typecheck",
-    "verify": "npm run verify:fast && npm test"
+    "verify": "npm run verify:fast && npm test && npm run test:python"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
@@ -22,4 +26,3 @@
     "typescript-eslint": "^8.0.0"
   }
 }
-

@@ -2,10 +2,11 @@ import { lstat } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const forbiddenDirectoryNames = new Set([
-  'coverage', 'dist', 'extracted-data', 'node_modules', 'normalized-data',
+  '__pycache__', 'coverage', 'dist', 'extracted-data', 'node_modules', 'normalized-data',
   'private-data', 'repo-reviews', 'reports', 'working',
 ]);
-const forbiddenExtensions = new Set(['.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst']);
+const forbiddenExtensions = new Set(['.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst', '.pyc', '.tmp']);
+const messageXmlPattern = /^message_\d{5}\.xml$/i;
 
 export function assertSafeReviewPath(path: string): void {
   if (path.length === 0 || isAbsolute(path) || path.includes('\\')) throw new Error(`Unsafe repository-review path: ${path}`);
@@ -14,6 +15,9 @@ export function assertSafeReviewPath(path: string): void {
   const forbiddenDirectory = components.find((component) => forbiddenDirectoryNames.has(component.toLowerCase()));
   if (forbiddenDirectory !== undefined) throw new Error(`Forbidden repository-review directory: ${path}`);
   if (forbiddenExtensions.has(extname(path).toLowerCase())) throw new Error(`Forbidden repository-review file extension: ${path}`);
+  if (components.includes('com.microsoft.__Messages') || messageXmlPattern.test(components.at(-1) ?? '')) {
+    throw new Error(`Forbidden message XML path: ${path}`);
+  }
 }
 
 export async function validateReviewFiles(repositoryRoot: string, paths: readonly string[]): Promise<string[]> {
@@ -29,4 +33,3 @@ export async function validateReviewFiles(repositoryRoot: string, paths: readonl
   }
   return uniquePaths;
 }
-

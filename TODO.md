@@ -11,10 +11,10 @@
 
 ## Next metadata phase
 
-- [ ] Extract dates and message IDs
-- [ ] Normalize records to deterministic NDJSON
-- [ ] Count messages by year and folder
-- [ ] Add parser fixture-based tests
+- [x] Extract dates and message IDs
+- [x] Normalize records to deterministic NDJSON
+- [x] Count messages by year and folder
+- [x] Add parser fixture-based tests
 - [ ] Decide redaction rules for shareable summaries
 
 ## Deferred
