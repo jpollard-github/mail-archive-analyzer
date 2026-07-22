@@ -77,7 +77,36 @@
 - [ ] Message-body analysis (requires an explicit privacy decision)
 - [x] Local HTML report
 - [ ] GhostLynks export experiment
-- [ ] Gmail/MBOX merge
+- [ ] Gmail source bridge and optional future canonical linking
 - [ ] AI analysis, cloud storage, or public reporting (requires an explicit future request)
+
+## External source phase: Gmail Takeout bridge
+
+- [x] Preserve original Takeout ZIP parts
+- [x] Inventory both ZIP central directories
+- [x] Validate safe member paths
+- [x] Identify Mail MBOX members
+- [x] Inventory Calendar and Contacts members without payload reads
+- [x] Prove Gmail MBOX variant
+- [x] Fixture-first header probe
+- [x] Stream Gmail header metadata directly from ZIP
+- [x] Preserve Gmail labels
+- [x] Reuse configured self-identities
+- [x] Classify Gmail direction
+- [x] Calculate exact Message-ID overlap
+- [x] Compare 2017 through 2019 coverage
+- [x] Generate private Gmail coverage report
+- [x] Generate sanitized Gmail review
+- [ ] Manually review label classification
+- [ ] Manually review overlap and collision counts
+- [ ] Decide whether canonical cross-source linking is worthwhile
+
+### Deferred Google Calendar source adapter
+
+- [ ] Define a separate privacy boundary before opening Calendar payloads
+
+### Deferred Google Contacts source adapter
+
+- [ ] Define a separate privacy boundary before opening Contacts payloads
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

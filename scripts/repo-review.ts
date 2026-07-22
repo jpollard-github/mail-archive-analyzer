@@ -5,7 +5,7 @@ const forbiddenDirectoryNames = new Set([
   '__pycache__', 'coverage', 'dist', 'extracted-data', 'node_modules', 'normalized-data',
   'private-data', 'repo-reviews', 'reports', 'working',
 ]);
-const forbiddenExtensions = new Set(['.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst', '.pyc', '.tmp']);
+const forbiddenExtensions = new Set(['.ics', '.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst', '.pyc', '.tmp', '.vcard', '.vcf', '.zip']);
 const messageXmlPattern = /^message_\d{5}\.xml$/i;
 const safePrivateExamples = new Set([
   'private-data/correspondent-aliases.example.json',

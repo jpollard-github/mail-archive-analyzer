@@ -7,7 +7,7 @@
 ## Privacy
 
 - `jason.olm` and everything under `private-data/` are private.
-- Treat Google Takeout archives under `private-data/` as out of scope: do not list, inspect, rename, extract, inventory, or process them without a future explicit request.
+- Preserve Google Takeout archives under `private-data/` exactly. Inventory central directories only, stream approved Gmail MBOX headers directly from ZIP members, and never open Calendar or Contacts payloads in this phase.
 - Never commit, archive, copy into fixtures, expose, upload, transmit, or print email contents.
 - Everything under `working/` is private and ignored.
 - Treat every generated inventory, summary, and report under `working/` as private even when it contains aggregates only.
@@ -34,6 +34,7 @@
 - Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
 - Sanitized review exports must contain stable masked IDs, no reveal payload, and pass a private-value scan before being described as shareable.
 - Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
+- Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule; lower-bound combined counts are not canonical merges.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

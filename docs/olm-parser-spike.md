@@ -47,6 +47,6 @@ The suspicious visible separator artifact was introduced only when the browser d
 
 The identity review presented 1,014 candidates without automatic selections. Jason explicitly selected seven owned mailbox identities; the ignored configuration validated, and direction was recomputed from the existing normalized index without rereading the OLM. All 8,046 rows reconciled. Person mapping likewise uses only a private validated map; candidate groups never imply or cause a merge. The sanitized-review generator removes names, addresses, domains, folders, identifiers, paths, raw timestamps, notes, and reveal data while retaining counts and stable masks.
 
-Google Takeout archives are a separate future source and were not inspected, inventoried, or processed during this phase.
+Google Takeout is now handled by a separate source bridge documented in `docs/google-takeout-bridge.md`. It does not change the OLM parser or indexes.
 
 Subjects, attachment contents, calendar/contact/task/note payloads, bodies, message HTML, sentiment, automatic person matching, semantic interpretation, Gmail/MBOX merge, cloud/AI processing, and GhostLynks export remain outside this boundary.

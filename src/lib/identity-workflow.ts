@@ -52,7 +52,7 @@ export async function applyIdentityReview(reviewPath: string, outputPath: string
 export async function loadSelfAddresses(path: string): Promise<Set<string>> { const value = JSON.parse(await readFile(path, 'utf8')) as { identities: Array<{ addresses?: string[]; aliases?: string[] }> }; const result = new Set<string>(); for (const identity of value.identities) for (const raw of [...(identity.addresses ?? []), ...(identity.aliases ?? [])]) { const address = raw.trim().toLocaleLowerCase('en-US'); if (!ADDRESS.test(address) || result.has(address)) throw new Error('Identity configuration contains invalid or duplicate addresses.'); result.add(address); } if (!result.size) throw new Error('Identity configuration contains no addresses.'); return result; }
 
 const normalized = (mailbox: NormalizedMailbox | undefined): string | undefined => mailbox?.normalizedAddress;
-export function classifyDirection(record: MessageCorrespondentRecord, self: Set<string>): MessageDirection {
+export function classifyDirection(record: Pick<MessageCorrespondentRecord, 'sender' | 'to' | 'cc' | 'bcc'>, self: Set<string>): MessageDirection {
   const sender = normalized(record.sender); const recipients = [...record.to, ...record.cc, ...record.bcc].map((mailbox) => normalized(mailbox)).filter((address): address is string => address !== undefined);
   const senderSelf = sender !== undefined && self.has(sender); const selfRecipients = recipients.filter((address) => self.has(address)); const external = recipients.filter((address) => !self.has(address));
   if (senderSelf && external.length) return selfRecipients.length ? 'mixed' : 'sent';

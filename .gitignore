@@ -17,6 +17,10 @@ reports/
 *.pst
 *.ost
 *.mbox
+*.ics
+*.vcf
+*.vcard
+*.zip
 *.ndjson
 *.jsonl
 .env*

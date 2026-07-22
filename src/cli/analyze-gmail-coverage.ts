@@ -1,0 +1,6 @@
+import { resolve } from 'node:path';
+import { analyzeGmailCoverage } from '../lib/gmail-coverage.js';
+
+const result = await analyzeGmailCoverage(resolve('working/gmail-message-directed.ndjson'), resolve('working/message-correspondents-directed.ndjson'), resolve('working/gmail-outlook-overlap.json'), resolve('working/google-takeout-inventory.json'), resolve('working/gmail-coverage-summary.json'));
+const gmail = result.gmail as Record<string, unknown>; const comparison = result.comparison as Record<string, unknown>; const focus = result.focus2017To2019 as Record<string, unknown>;
+console.log(JSON.stringify({ outputPath: 'working/gmail-coverage-summary.json', totalRows: gmail.totalRows, statuses: gmail.statuses, dates: gmail.dates, directionCounts: gmail.directionCounts, distinctLabelCount: gmail.distinctLabelCount, externalCorrespondentKeyCount: gmail.externalCorrespondentKeyCount, exactMatchedRecordPairs: comparison.exactMatchedRecordPairs, lowerBoundDeduplicatedCount: comparison.lowerBoundDeduplicatedCount, focus2017To2019: { gmailOnlyMonths: focus.gmailOnlyMonths, outlookOnlyMonths: focus.outlookOnlyMonths, bothSourceMonths: focus.bothSourceMonths, monthsWhereGmailIncreasesLowerBound: focus.monthsWhereGmailIncreasesLowerBound, totalLowerBoundIncreaseFromGmail: focus.totalLowerBoundIncreaseFromGmail }, reconciliation: 'passed' }));
