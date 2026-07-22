@@ -6,11 +6,31 @@ import { createInterface } from 'node:readline';
 import type { MessageCorrespondentRecord, MessageDirection, NormalizedMailbox } from '../model/correspondent-metadata.js';
 
 const ADDRESS = /^[^\s<>@]+@[^\s<>@]+$/;
-export type IdentityReview = { version: number; instructions: string; candidates: Array<{ maskedId: string; address: string; senderCount: number; selected: boolean; label: string }> };
+export type IdentityReview = { version: number; instructions: string; candidates: Array<{ maskedId: string; address: string; senderCount: number; recipientCount: number; totalAppearances: number; firstObservedYear?: number; lastObservedYear?: number; selected: boolean; label: string }> };
 
-export async function prepareIdentityReview(candidatePath: string, outputPath: string): Promise<{ candidates: number; selected: number; outputPath: string }> {
+export async function prepareIdentityReview(candidatePath: string, outputPath: string, correspondentPath?: string): Promise<{ candidates: number; selected: number; outputPath: string }> {
   const source = JSON.parse(await readFile(candidatePath, 'utf8')) as { candidates: Array<{ address: string; senderCount: number }> };
-  const review: IdentityReview = { version: 1, instructions: 'Set selected to true only for addresses that belong to Jason.', candidates: source.candidates.map((candidate, index) => ({ maskedId: `Identity-${String(index + 1).padStart(3, '0')}`, address: candidate.address, senderCount: candidate.senderCount, selected: false, label: '' })) };
+  const evidence = new Map(source.candidates.map((candidate) => [candidate.address.trim().toLocaleLowerCase('en-US'), { senderCount: 0, recipientCount: 0, totalAppearances: 0, years: new Set<number>() }]));
+  if (correspondentPath) {
+    const lines = createInterface({ input: createReadStream(correspondentPath, { encoding: 'utf8' }), crlfDelay: Infinity });
+    for await (const line of lines) {
+      if (!line.trim()) continue;
+      const record = JSON.parse(line) as MessageCorrespondentRecord;
+      const sender = record.sender?.normalizedAddress;
+      const recipients = new Set([...record.to, ...record.cc, ...record.bcc].map((mailbox) => mailbox.normalizedAddress).filter((address): address is string => address !== undefined));
+      const appearing = new Set<string>([...(sender ? [sender] : []), ...recipients]);
+      for (const address of appearing) {
+        const item = evidence.get(address); if (!item) continue;
+        item.senderCount += Number(sender === address); item.recipientCount += Number(recipients.has(address)); item.totalAppearances += 1;
+        if (record.recordedAt?.year !== undefined) item.years.add(record.recordedAt.year);
+      }
+    }
+  }
+  const candidates = source.candidates.map((candidate) => {
+    const address = candidate.address.trim().toLocaleLowerCase('en-US'); const item = evidence.get(address); const years = [...(item?.years ?? [])].sort((a, b) => a - b);
+    return { address, senderCount: correspondentPath ? (item?.senderCount ?? 0) : candidate.senderCount, recipientCount: item?.recipientCount ?? 0, totalAppearances: correspondentPath ? (item?.totalAppearances ?? 0) : candidate.senderCount, ...(years[0] === undefined ? {} : { firstObservedYear: years[0], lastObservedYear: years[years.length - 1] as number }), selected: false, label: '' };
+  }).sort((a, b) => b.senderCount - a.senderCount || b.totalAppearances - a.totalAppearances || a.address.localeCompare(b.address));
+  const review: IdentityReview = { version: 1, instructions: 'Set selected to true only for addresses that belong to Jason.', candidates: candidates.map((candidate, index) => ({ maskedId: `Identity-${String(index + 1).padStart(3, '0')}`, ...candidate })) };
   await atomicPrivateJson(outputPath, review); return { candidates: review.candidates.length, selected: 0, outputPath };
 }
 

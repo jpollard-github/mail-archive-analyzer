@@ -33,6 +33,7 @@
 - Preserve raw display names. Apply only NFC, trimming, or an exact reversible UTF-8/Latin-1 mojibake repair; never globally replace suspicious characters or mutate addresses.
 - Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
 - Sanitized review exports must contain stable masked IDs, no reveal payload, and pass a private-value scan before being described as shareable.
+- Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

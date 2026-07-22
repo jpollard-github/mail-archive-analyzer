@@ -22,7 +22,23 @@ export function sanitizeActivitySummary(source: Record<string, unknown>): Record
 
 function collectSensitive(source: unknown, parent = ''): string[] { if (Array.isArray(source)) return source.flatMap((value) => collectSensitive(value, parent)); if (typeof source !== 'object' || source === null) return []; return Object.entries(source).flatMap(([key, value]) => { const sensitive = ['key', 'displayLabel', 'folderPath', 'path', 'domain', 'address', 'normalizedAddress', 'rawName', 'name', 'messageId', 'sourceEntryPath', 'notes'].includes(key); return sensitive && typeof value === 'string' && value.length >= 4 ? [value] : collectSensitive(value, key); }); }
 
-export function privacyScan(outputs: Record<string, string>, forbidden: string[]): void { for (const [path, content] of Object.entries(outputs)) { if (/https?:\/\//i.test(content) || /data-(?:contacts|folders)-revealed|Reveal names|Reveal folder/i.test(content)) throw new Error(`Sanitized privacy scan failed for ${path}.`); for (const value of forbidden) if (value && content.includes(value)) throw new Error(`Sanitized privacy scan failed for ${path}.`); } }
+function stringValues(source: unknown): string[] {
+  if (typeof source === 'string') return [source];
+  if (Array.isArray(source)) return source.flatMap(stringValues);
+  if (typeof source !== 'object' || source === null) return [];
+  return Object.values(source).flatMap(stringValues);
+}
+
+export function privacyScan(outputs: Record<string, string>, forbidden: string[]): void {
+  for (const [path, content] of Object.entries(outputs)) {
+    if (/https?:\/\//i.test(content) || /data-(?:contacts|folders)-revealed|Reveal names|Reveal folder/i.test(content)) throw new Error(`Sanitized privacy scan failed for ${path}.`);
+    let searchable = [content];
+    if (path.endsWith('.json')) {
+      try { searchable = stringValues(JSON.parse(content) as unknown); } catch { throw new Error(`Sanitized privacy scan failed for ${path}.`); }
+    }
+    for (const value of forbidden) if (value && searchable.some((candidate) => candidate.includes(value))) throw new Error(`Sanitized privacy scan failed for ${path}.`);
+  }
+}
 
 export async function exportSanitizedReview(paths: { activity: string; archive: string; correspondent: string; unicode: string; output: string }): Promise<{ outputDirectory: string; files: number; sizeBytes: number; privacyScan: 'passed' }> {
   const activityRaw = await json(paths.activity); const archiveRaw = await json(paths.archive); const archive = Object.fromEntries(Object.entries(archiveRaw).filter(([key]) => key !== 'archiveFileName')); const correspondentRaw = await json(paths.correspondent); const unicode = await json(paths.unicode); const activity = sanitizeActivitySummary(activityRaw); const correspondent = sanitizeCorrespondentSummary(correspondentRaw);

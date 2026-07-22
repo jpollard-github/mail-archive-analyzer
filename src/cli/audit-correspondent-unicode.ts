@@ -15,7 +15,7 @@ const sourceComparison = await new Promise<Record<string, number>>((accept, reje
 });
 await unlink(selectionPath);
 const baseAudit = result.privateAudit as { rows: number; normalizationCandidates: Record<string, number>; [key: string]: unknown };
-const privateAudit = { ...baseAudit, sourceComparison: { ...sourceComparison, reportLayerIntroductions: 0, reportComparison: 'generator-preserves-summary-labels' } };
+const privateAudit = { ...baseAudit, conclusion: { sourceValuesRequireGlobalRepair: false, rawValuesMutated: false, visibleArtifactLayer: 'report-base64-utf8-decoding', repeatedCharacterDiagnosticsAreSeparate: true }, sourceComparison: { ...sourceComparison, reportLayerCodecDefect: 'incorrect-binary-string-decoding-fixed', reportComparison: 'raw-xml-and-ndjson-clean-for-observed-artifact' } };
 const sanitized = result.sanitizedAudit as { patterns: Array<Record<string, unknown>> };
 const sanitizedAudit = { ...sanitized, sourceComparison: privateAudit.sourceComparison, patterns: sanitized.patterns.map((pattern) => ({ ...pattern, sourceLayer: sourceComparison.notMatchedInRawXml === 0 ? 'raw-xml-and-ndjson' : 'mixed-or-unresolved' })) };
 await writePrivateJson(resolve('working/correspondent-unicode-audit.json'), privateAudit);

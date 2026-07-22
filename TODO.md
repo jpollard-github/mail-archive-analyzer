@@ -27,25 +27,25 @@
 - [x] Folder lifecycle analysis
 - [x] Deterministic activity-pulse detection
 - [x] Private local HTML report
-- [ ] Manual review of archive-family classifications
-- [ ] Manual review of the generated report
+- [x] Manual review of archive-family classifications
+- [x] Manual review of the generated report
 
 ## Next metadata phase 3: correspondents and direction
 
 - [x] Fixture-first correspondent field probe
-- [ ] Private mailbox identity configuration
+- [x] Private mailbox identity configuration
 - [x] Sender and recipient metadata extraction
 - [x] Deterministic address normalization
 - [x] Message direction classification implementation
-- [ ] Configured direction results
+- [x] Configured direction results
 - [x] Correspondent timeline analysis
 - [x] Dormant-return analysis
 - [x] Long-running correspondence analysis
 - [x] Bulk-source candidate indicators
 - [x] Private masked correspondent report
-- [ ] Manual identity candidate review
+- [x] Manual identity candidate review
 - [ ] Manual alias review
-- [ ] Manual review of correspondent report
+- [x] Manual review of correspondent report
 
 ## Metadata phase 3.1: identity, Unicode, and person mapping
 
@@ -54,15 +54,17 @@
 - [x] Implement conservative reversible display-name normalization
 - [x] Preserve raw and normalized display names
 - [x] Prepare private identity review
-- [ ] Manually select Jason-owned addresses
-- [ ] Apply and validate `mail-identities.json`
-- [ ] Recompute message direction without rereading the OLM
+- [x] Manually select Jason-owned addresses
+- [x] Apply and validate `mail-identities.json`
+- [x] Recompute message direction without rereading the OLM
 - [x] Add fictional person-email map example
 - [ ] Validate private person-email map
 - [x] Generate person mapping candidates without auto-merging
 - [ ] Produce person-level private summary
-- [ ] Regenerate private reports
-- [ ] Produce sanitized shareable review pack
+- [x] Regenerate private reports
+- [x] Produce sanitized shareable review pack
+- [x] Fix UTF-8 decoding of private report reveal data
+- [ ] Visually verify revealed Unicode labels
 - [ ] Manually inspect unresolved Unicode cases
 - [ ] Manually review identity and person mappings
 
