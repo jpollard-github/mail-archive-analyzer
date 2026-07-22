@@ -17,6 +17,19 @@
 - [x] Add parser fixture-based tests
 - [ ] Decide redaction rules for shareable summaries
 
+## Next metadata phase 2: archive composition and activity report
+
+- [x] Archive family inventory
+- [x] Compressed/uncompressed size accounting
+- [x] Calendar/contact/task/note/attachment classification
+- [x] Lexical month/day/time parsing
+- [x] Monthly and annual activity summary
+- [x] Folder lifecycle analysis
+- [x] Deterministic activity-pulse detection
+- [x] Private local HTML report
+- [ ] Manual review of archive-family classifications
+- [ ] Manual review of the generated report
+
 ## Deferred
 
 - [ ] Sender and domain analysis
@@ -24,7 +37,7 @@
 - [ ] Attachment analysis
 - [ ] Subject vocabulary analysis
 - [ ] Message-body analysis (requires an explicit privacy decision)
-- [ ] Local HTML report
+- [x] Local HTML report
 - [ ] GhostLynks export experiment
 - [ ] AI analysis, cloud storage, or public reporting (requires an explicit future request)
 

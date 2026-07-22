@@ -1,12 +1,14 @@
 # OLM parser feasibility spike
 
-Status: folder enumeration and minimal sent-time/Message-ID extraction proven; richer metadata remains deferred.
+Status: folder enumeration, central-directory composition, minimal sent-time/Message-ID extraction, and descriptive time/folder reporting proven; richer metadata remains deferred.
 
 ## Proven locally
 
 `file`, the leading signature, and `unzip -Z -t` identify the real OLM as a valid ZIP container. Listing its central directory requires no extraction. It contains 11,935 entries. All 8,046 message entries match the Outlook path shape `Accounts/<account>/com.microsoft.__Messages/<folder...>/message_NNNNN.xml`; all message parents have explicit folder directory entries. There are 267 explicit mailbox folder paths: 261 under account roots and six empty folders under OLM's `Local` root. In total, 124 folders contain messages and 143 are empty. Thirteen messages are in nested folder paths. This proves a local, counts-only strategy without opening message XML.
 
 The implemented command invokes the system `unzip -Z1`, derives account/folder paths, counts matching message entries, sorts normalized paths, and writes only counts to ignored `working/folder-summary.json`. It makes no network calls and adds no parser dependency.
+
+The archive-family inventory uses Python `zipfile.ZipInfo` central-directory metadata only. It classifies every directory and file entry from sanitized structural path markers and sums stored compressed/uncompressed member sizes without opening or decompressing any member. The difference between the OLM file size and summed compressed member bytes is reported as structural overhead; that difference combines local headers, central-directory records, descriptors, and other ZIP structure rather than one precise technical category. Unknown structures remain `other` pending manual review instead of being guessed.
 
 ## Candidates reviewed
 
@@ -25,4 +27,6 @@ A deterministic 50-entry real-archive probe covered the full sorted list, the so
 
 The single bulk pass discovered and wrote 8,046 unique rows: 8,041 complete, five partial, and zero failed. Sent time was present in 8,042 rows and Message-ID in 8,045. Folder totals reconciled exactly with all 267 folders and 8,046 prior message counts. The observed unambiguous year range is 2007–2026; timestamps without offsets remain marked `unknown` and are not treated as UTC.
 
-The next metadata experiment, if requested, is to decide whether another non-content field is valuable enough to add. Correspondents, subjects, attachments, bodies, HTML, and semantic interpretation remain outside this boundary.
+TypeScript now lexically validates recorded year, month, day, and clock components without constructing a JavaScript `Date`. The private activity summary and self-contained HTML report use only time, folder, extraction-status, and archive-family aggregates. Real folder names remain only in ignored private outputs and are masked by default whenever the report opens. The report makes no network requests and embeds no Message-IDs, source entry paths, raw timestamps, subjects, people, addresses, attachment data, calendar content, bodies, message HTML, or excerpts.
+
+The next metadata experiment, if requested, is to decide whether another non-content field is valuable enough to add. Sender/domain analysis, correspondents, subjects, attachments, calendar contents, bodies, message HTML, semantic interpretation, and GhostLynks export remain outside this boundary.

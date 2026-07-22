@@ -6,7 +6,7 @@ import test from 'node:test';
 import { assertSafeReviewPath, validateReviewFiles } from '../scripts/repo-review.js';
 
 void test('privacy boundary rejects private and mail archive paths', () => {
-  const rejected = ['private-data/jason.olm', 'working/folder-summary.json', 'working/message-metadata.ndjson', 'working/year-summary.json', 'repo-reviews/old.zip', 'reports/mail.json', 'data/messages.ndjson', 'archive.PST', 'fixture/message_00001.xml', 'fixture/com.microsoft.__Messages/Inbox/file.xml', 'tests/__pycache__/test.pyc', 'data/private.tmp', '../outside.txt', '/absolute/file.txt'];
+  const rejected = ['private-data/jason.olm', 'working/folder-summary.json', 'working/message-metadata.ndjson', 'working/year-summary.json', 'working/archive-family-summary.json', 'working/activity-summary.json', 'working/mail-activity-report.html', 'working/.mail-activity-report.html.tmp', 'repo-reviews/old.zip', 'reports/mail.json', 'data/messages.ndjson', 'archive.PST', 'fixture/message_00001.xml', 'fixture/com.microsoft.__Messages/Inbox/file.xml', 'tests/__pycache__/test.pyc', 'data/private.tmp', '../outside.txt', '/absolute/file.txt'];
   for (const path of rejected) assert.throws(() => assertSafeReviewPath(path), path);
 });
 
