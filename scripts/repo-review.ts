@@ -1,0 +1,32 @@
+import { lstat } from 'node:fs/promises';
+import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
+
+const forbiddenDirectoryNames = new Set([
+  'coverage', 'dist', 'extracted-data', 'node_modules', 'normalized-data',
+  'private-data', 'repo-reviews', 'reports', 'working',
+]);
+const forbiddenExtensions = new Set(['.jsonl', '.mbox', '.ndjson', '.olm', '.ost', '.pst']);
+
+export function assertSafeReviewPath(path: string): void {
+  if (path.length === 0 || isAbsolute(path) || path.includes('\\')) throw new Error(`Unsafe repository-review path: ${path}`);
+  const components = path.split('/');
+  if (components.some((component) => component === '' || component === '..')) throw new Error(`Unsafe repository-review path: ${path}`);
+  const forbiddenDirectory = components.find((component) => forbiddenDirectoryNames.has(component.toLowerCase()));
+  if (forbiddenDirectory !== undefined) throw new Error(`Forbidden repository-review directory: ${path}`);
+  if (forbiddenExtensions.has(extname(path).toLowerCase())) throw new Error(`Forbidden repository-review file extension: ${path}`);
+}
+
+export async function validateReviewFiles(repositoryRoot: string, paths: readonly string[]): Promise<string[]> {
+  const root = resolve(repositoryRoot);
+  const uniquePaths = [...new Set(paths)].sort((left, right) => left.localeCompare(right));
+  for (const path of uniquePaths) {
+    assertSafeReviewPath(path);
+    const absolutePath = resolve(root, path);
+    const relativePath = relative(root, absolutePath);
+    if (relativePath.startsWith(`..${sep}`) || relativePath === '..' || isAbsolute(relativePath)) throw new Error(`Path escapes repository root: ${path}`);
+    const metadata = await lstat(absolutePath);
+    if (!metadata.isFile() || metadata.isSymbolicLink()) throw new Error(`Repository-review input must be a regular file: ${path}`);
+  }
+  return uniquePaths;
+}
+
