@@ -124,6 +124,19 @@
 - [x] Generate the private masked correspondent source report
 - [x] Generate the reveal-free sanitized correspondent source review
 - [x] Add fail-closed source-grounded privacy tests
-- [ ] Manually review masking, representative source rows, separate counts, Unicode mailbox display names, and the sanitized report
+- [x] Manually review masking, representative source rows, separate counts, Unicode mailbox display names, and the sanitized report (July 22, 2026)
+
+## Phase 4: private correspondence archaeology
+
+- [x] Rank Gmail and Outlook correspondence separately
+- [x] Describe the January 2016 through December 2019 Gmail pattern
+- [x] Compare eligible adjacent Outlook windows without forcing unsupported conclusions
+- [x] Generate exact-address lost-contact candidates with explainable scores
+- [x] Generate deterministic archive-specific surprise cards
+- [x] Produce a private masked correspondence archaeology report
+- [x] Produce the experimental private GhostLynks evidence artifact
+- [x] Produce a bounded reveal-free sanitized review
+- [ ] Manually review the private archaeology report
+- [ ] Manually review the sanitized archaeology report
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.
