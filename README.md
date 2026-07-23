@@ -2,9 +2,11 @@
 
 This is a local, experimental Node.js and TypeScript repository for inspecting an Outlook for Mac `.olm` archive. The initial source is a private 1.67 GB export. The current milestone inventories the archive container and turns the proven time-and-folder index into a private local activity report without extracting message content.
 
+This repository contains code and synthetic fixtures only. Personal archives, identity configuration, generated reports, and analysis outputs are excluded and remain local.
+
 ## Status
 
-Central-directory archive composition, counts-only folder enumeration, minimal time metadata, and time/folder activity analysis are implemented. A separate streaming envelope pass extracts private sender and recipient metadata into 8,046 reconciled Outlook rows. The Gmail Takeout bridge inventories original ZIP parts, streams bounded MBOX headers directly from a ZIP member, reuses the same configured identities, and compares sources using exact normalized Message-ID only. Reports mask correspondents, folders, and Gmail labels by default. Subjects, attachment names or contents, Calendar or Contacts payloads, bodies, message HTML, and excerpts are not extracted.
+Central-directory archive composition, counts-only folder enumeration, minimal time metadata, and time/folder activity analysis are implemented. A separate streaming envelope pass extracts private sender and recipient metadata into 8,046 reconciled Outlook rows. The Gmail Takeout bridge inventories original ZIP parts, streams bounded MBOX headers directly from a ZIP member, reuses the same configured identities, and compares sources using exact normalized Message-ID only. A source-aware correspondent bridge derives Gmail timelines and aligns only exact normalized mailbox addresses with Outlook while keeping source counts separate. Reports mask correspondents, folders, and Gmail labels by default. Subjects, attachment names or contents, Calendar or Contacts payloads, bodies, message HTML, and excerpts are not extracted.
 
 ## Setup
 
@@ -34,7 +36,11 @@ Use Node.js 24.16.0 and npm: `nvm use`, `npm install`, then `npm run verify`.
 - `npm run gmail:extract -- <zip...>` streams bounded Gmail headers directly from the ZIP member into private NDJSON.
 - `npm run analyze:gmail-direction`, `analyze:gmail-overlap`, and `analyze:gmail-coverage` classify Gmail direction and compare separate-source coverage.
 - `npm run analyze:gmail-closeout` derives aggregate parse, warning, unknown-direction, and exact-overlap diagnostics from the existing private indexes without rereading the MBOX.
+- `npm run analyze:gmail-correspondents` derives private Gmail correspondent timelines from the existing directed index.
+- `npm run analyze:correspondent-sources` aligns exact normalized mailbox addresses across the existing Gmail and Outlook directed indexes; name-only keys remain source-scoped and source counts remain separate.
 - `npm run report:gmail-coverage` writes a private masked local coverage report.
+- `npm run report:correspondent-sources` writes a private masked, self-contained Gmail/Outlook correspondent source report.
+- `npm run export:correspondent-source-review` writes a reveal-free sanitized source review after a fail-closed private-value scan.
 - `npm run people:validate-map` validates a manual private person/address map and prepares non-binding candidates.
 - `npm run analyze:people` runs only after a real person map and identity configuration validate.
 - `npm run export:sanitized-review` creates a masked, reveal-free review directory after a fail-closed privacy scan.
@@ -65,4 +71,4 @@ Display-name Unicode is audited rather than globally replaced. Raw values are re
 
 The private correspondent report encodes reveal-only JSON as UTF-8 Base64 and decodes it with a fatal UTF-8 `TextDecoder` in the browser. A prior binary-string `atob()` decode corrupted non-ASCII reveal labels at display time; the audited source values and normalized index did not require character replacement and were not mutated.
 
-The reports remain descriptive: archive composition, time/folder activity, correspondent observations, and cross-source coverage. Private names, addresses, domains, folder names, and Gmail labels appear only in ignored outputs and start masked. Sanitized exports remove all reveal payloads and retain stable masked relationships. Original Takeout ZIPs remain immutable source artifacts. Gmail and Outlook remain separate. The adjusted count subtracts only confirmed exact Message-ID pairs. Unmatched rows may still overlap, so the value is not a canonical distinct-message count. Google Calendar and Contacts payload adapters, canonical linking, subject vocabulary, attachment content, message-body analysis, sentiment or psychological interpretation, automatic person matching, cloud/AI processing, and GhostLynks export remain deferred.
+The reports remain descriptive: archive composition, time/folder activity, correspondent observations, and cross-source coverage. Private names, addresses, domains, folder names, and Gmail labels appear only in ignored outputs and start masked. Private correspondent masks are pseudonymous local identifiers. The bounded sanitized correspondent-source review replaces them with export-local opaque sequence IDs, removes detailed per-mailbox monthly histories and reveal payloads, and may renumber IDs when its input snapshot changes. Original Takeout ZIPs remain immutable source artifacts. Gmail and Outlook remain separate. Exact normalized address alignment identifies a mailbox address, not a person, and source counts are not presented as a canonical unique-message total. The adjusted message-row count subtracts only confirmed exact Message-ID pairs; unmatched rows may still overlap. Google Calendar and Contacts payload adapters, canonical linking, subject vocabulary, attachment content, message-body analysis, sentiment or psychological interpretation, automatic person matching, cloud/AI processing, and GhostLynks export remain deferred.

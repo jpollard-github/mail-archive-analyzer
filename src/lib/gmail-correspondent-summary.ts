@@ -1,0 +1,68 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { createInterface } from 'node:readline';
+import { atomicPrivateJson } from './identity-workflow.js';
+import type { GmailDirectedRecord, GmailMailbox } from '../model/gmail-metadata.js';
+import type { GmailCorrespondentTimeline, SourceDirectionCounts } from '../model/correspondent-source.js';
+import type { MessageDirection } from '../model/correspondent-metadata.js';
+
+type Accumulator = { total: number; directions: SourceDirectionCounts; months: Map<number, number>; names: Map<string, number>; addresses: Set<string>; labels: Set<string> };
+const DIRECTIONS: MessageDirection[] = ['sent', 'received', 'self', 'mixed', 'unknown'];
+const directionCounts = (): SourceDirectionCounts => ({ sent: 0, received: 0, self: 0, mixed: 0, unknown: 0 });
+const compareText = (left: string, right: string): number => left < right ? -1 : left > right ? 1 : 0;
+const monthIndex = (year: number, month: number): number => year * 12 + month - 1;
+const monthKey = (index: number): string => `${String(Math.floor(index / 12)).padStart(4, '0')}-${String(index % 12 + 1).padStart(2, '0')}`;
+const validMonth = (record: GmailDirectedRecord): number | undefined => record.recordedAt?.year !== undefined && record.recordedAt.month !== undefined && record.recordedAt.year >= 1900 && record.recordedAt.year <= 2100 && record.recordedAt.month >= 1 && record.recordedAt.month <= 12 ? monthIndex(record.recordedAt.year, record.recordedAt.month) : undefined;
+const sourceIdentity = (record: GmailDirectedRecord): string => `${record.sourceArchiveId}/${record.sourceMemberId}/${String(record.sourceOrdinal)}`;
+const mailboxKey = (mailbox: GmailMailbox): string | undefined => mailbox.normalizedAddress ?? (mailbox.name?.trim() ? `name:${mailbox.name.trim().toLocaleLowerCase('en-US')}` : undefined);
+
+export function stableMailboxMask(key: string): string {
+  return `${key.startsWith('name:') ? 'Gmail-Name' : 'Mailbox'}-${createHash('sha256').update(key).digest('hex').slice(0, 10)}`;
+}
+
+function parseRecord(line: string, lineNumber: number): GmailDirectedRecord {
+  let value: unknown;
+  try { value = JSON.parse(line) as unknown; } catch { throw new Error(`Invalid Gmail correspondent NDJSON at line ${String(lineNumber)}.`); }
+  if (typeof value !== 'object' || value === null || !('sourceArchiveId' in value) || typeof value.sourceArchiveId !== 'string' || !('sourceMemberId' in value) || typeof value.sourceMemberId !== 'string' || !('sourceOrdinal' in value) || typeof value.sourceOrdinal !== 'number' || !('correspondentKeys' in value) || !Array.isArray(value.correspondentKeys) || !('direction' in value) || !DIRECTIONS.includes(value.direction as MessageDirection) || !('parseStatus' in value)) throw new Error(`Invalid Gmail correspondent record at line ${String(lineNumber)}.`);
+  return value as GmailDirectedRecord;
+}
+
+export async function summarizeGmailCorrespondents(inputPath: string, outputPath?: string): Promise<Record<string, unknown>> {
+  const accumulators = new Map<string, Accumulator>(); const identities = new Set<string>(); const statuses = { complete: 0, partial: 0, failed: 0 }; const directions = directionCounts();
+  const monthlySets = new Map<number, Set<string>>(); const yearlySets = new Map<number, Set<string>>(); const monthlyOccurrences = new Map<number, number>(); const yearlyOccurrences = new Map<number, number>();
+  let totalRows = 0; let recordsWith = 0; let recordsWithout = 0; let appearances = 0; let datedAppearances = 0; let lineNumber = 0;
+  const lines = createInterface({ input: createReadStream(inputPath, { encoding: 'utf8' }), crlfDelay: Infinity });
+  for await (const line of lines) {
+    lineNumber += 1; if (!line.trim()) continue; const record = parseRecord(line, lineNumber); const identity = sourceIdentity(record);
+    if (identities.has(identity)) throw new Error('Duplicate Gmail source identity detected during correspondent analysis.'); identities.add(identity); totalRows += 1; statuses[record.parseStatus] += 1; directions[record.direction] += 1;
+    const keys = [...new Set(record.correspondentKeys.filter((key): key is string => typeof key === 'string' && key.length > 0))].sort(compareText); appearances += keys.length; recordsWith += Number(keys.length > 0); recordsWithout += Number(keys.length === 0);
+    const observedMonth = validMonth(record); const mailboxes = [...(record.sender ? [record.sender] : []), ...record.to, ...record.cc, ...record.bcc]; const mailboxByKey = new Map<string, GmailMailbox>();
+    for (const mailbox of mailboxes) { const key = mailboxKey(mailbox); if (key && !mailboxByKey.has(key)) mailboxByKey.set(key, mailbox); }
+    for (const key of keys) {
+      const accumulator = accumulators.get(key) ?? { total: 0, directions: directionCounts(), months: new Map<number, number>(), names: new Map<string, number>(), addresses: new Set<string>(), labels: new Set<string>() };
+      accumulator.total += 1; accumulator.directions[record.direction] += 1; for (const label of record.gmailLabels) accumulator.labels.add(label);
+      const mailbox = mailboxByKey.get(key); if (mailbox?.name) accumulator.names.set(mailbox.name, (accumulator.names.get(mailbox.name) ?? 0) + 1); if (mailbox?.normalizedAddress) accumulator.addresses.add(mailbox.normalizedAddress);
+      if (observedMonth !== undefined) { datedAppearances += 1; accumulator.months.set(observedMonth, (accumulator.months.get(observedMonth) ?? 0) + 1); const monthSet = monthlySets.get(observedMonth) ?? new Set<string>(); monthSet.add(key); monthlySets.set(observedMonth, monthSet); const year = Math.floor(observedMonth / 12); const yearSet = yearlySets.get(year) ?? new Set<string>(); yearSet.add(key); yearlySets.set(year, yearSet); monthlyOccurrences.set(observedMonth, (monthlyOccurrences.get(observedMonth) ?? 0) + 1); yearlyOccurrences.set(year, (yearlyOccurrences.get(year) ?? 0) + 1); }
+      accumulators.set(key, accumulator);
+    }
+  }
+  const statusTotal = Object.values(statuses).reduce((sum, count) => sum + count, 0); const directionTotal = Object.values(directions).reduce((sum, count) => sum + count, 0);
+  if (statusTotal !== totalRows || directionTotal !== totalRows || identities.size !== totalRows) throw new Error('Gmail correspondent row totals do not reconcile.');
+  const timelines: GmailCorrespondentTimeline[] = [...accumulators].map(([key, value]) => {
+    const months = [...value.months.keys()].sort((a, b) => a - b); let longestGap = 0; let revivals = 0;
+    for (let index = 1; index < months.length; index += 1) { const gap = (months[index] ?? 0) - (months[index - 1] ?? 0) - 1; longestGap = Math.max(longestGap, gap); revivals += Number(gap >= 12); }
+    const peak = [...value.months].sort(([leftMonth, leftCount], [rightMonth, rightCount]) => rightCount - leftCount || leftMonth - rightMonth)[0]; const label = [...value.names].sort(([leftName, leftCount], [rightName, rightCount]) => rightCount - leftCount || compareText(leftName, rightName))[0]?.[0] ?? [...value.addresses].sort(compareText)[0] ?? key.replace(/^name:/, '');
+    const known = value.directions.sent + value.directions.received + value.directions.self + value.directions.mixed; const reasons: string[] = [];
+    if (value.total >= 100 && known >= value.total * 0.9 && (value.directions.sent === 0 || value.directions.received === 0)) reasons.push('high-volume-one-way-direction');
+    if (value.total >= 50 && months.length <= 3) reasons.push('high-volume-few-active-months');
+    if (value.directions.received >= 20 && value.directions.sent === 0 && known > 0) reasons.push('no-observed-sent-direction');
+    const confidence: 'address' | 'name-only' = key.startsWith('name:') ? 'name-only' : 'address';
+    return { key, maskedIdentifier: stableMailboxMask(key), confidence, displayLabel: label, totalMessages: value.total, directionCounts: value.directions, ...(months[0] === undefined ? {} : { firstObservedYearMonth: monthKey(months[0]) }), ...(months.at(-1) === undefined ? {} : { lastObservedYearMonth: monthKey(months.at(-1) ?? 0) }), activeMonthCount: months.length, activeYearCount: new Set(months.map((month) => Math.floor(month / 12))).size, observedSpanMonths: months.length ? (months.at(-1) ?? 0) - (months[0] ?? 0) + 1 : 0, ...(peak ? { peakYearMonth: monthKey(peak[0]) } : {}), peakMonthCount: peak?.[1] ?? 0, longestInactivityGapMonths: longestGap, revivalCount: revivals, distinctGmailLabelCount: value.labels.size, multipleDisplayNameVariants: value.names.size > 1, bulkSourceCandidate: reasons.length > 0, bulkSourceReasons: reasons, monthlyActivity: [...value.months].sort(([a], [b]) => a - b).map(([month, messageCount]) => ({ yearMonth: monthKey(month), messageCount })) };
+  }).sort((a, b) => compareText(a.key, b.key));
+  const firstByYear = new Map<number, number>(); const lastByYear = new Map<number, number>(); for (const row of timelines) { if (row.firstObservedYearMonth) firstByYear.set(Number(row.firstObservedYearMonth.slice(0, 4)), (firstByYear.get(Number(row.firstObservedYearMonth.slice(0, 4))) ?? 0) + 1); if (row.lastObservedYearMonth) lastByYear.set(Number(row.lastObservedYearMonth.slice(0, 4)), (lastByYear.get(Number(row.lastObservedYearMonth.slice(0, 4))) ?? 0) + 1); }
+  const byYear = [...yearlySets].sort(([a], [b]) => a - b).map(([year, keys]) => ({ year, uniqueActiveCorrespondents: keys.size, correspondentOccurrences: yearlyOccurrences.get(year) ?? 0, firstObservedCorrespondents: firstByYear.get(year) ?? 0, lastObservedCorrespondents: lastByYear.get(year) ?? 0, topCorrespondents: [...keys].map((key) => { const timeline = timelines.find((row) => row.key === key); return { maskedIdentifier: timeline?.maskedIdentifier ?? stableMailboxMask(key), messageCount: timeline?.monthlyActivity.filter((row) => Number(row.yearMonth.slice(0, 4)) === year).reduce((sum, row) => sum + row.messageCount, 0) ?? 0 }; }).sort((a, b) => b.messageCount - a.messageCount || a.maskedIdentifier.localeCompare(b.maskedIdentifier)).slice(0, 10) }));
+  const focusRows = timelines.filter((row) => row.monthlyActivity.some((month) => Number(month.yearMonth.slice(0, 4)) >= 2016 && Number(month.yearMonth.slice(0, 4)) <= 2019));
+  const timelineTotal = timelines.reduce((sum, row) => sum + row.totalMessages, 0); const monthlyTotal = [...monthlyOccurrences.values()].reduce((sum, count) => sum + count, 0); const yearlyTotal = [...yearlyOccurrences.values()].reduce((sum, count) => sum + count, 0);
+  const summary = { version: 1, source: 'gmail-takeout', coverage: { totalMessageRows: totalRows, metadataStatuses: statuses, directionCounts: directions, recordsWithUsableExternalCorrespondents: recordsWith, recordsWithoutUsableExternalCorrespondents: recordsWithout, correspondentAppearances: appearances, uniqueExactNormalizedAddressKeys: timelines.filter((row) => row.confidence === 'address').length, uniqueLowConfidenceNameOnlyKeys: timelines.filter((row) => row.confidence === 'name-only').length, datedCorrespondentAppearances: datedAppearances, undatedCorrespondentAppearances: appearances - datedAppearances }, correspondentTimelines: timelines, changeOverTime: { monthlyUniqueActiveCorrespondents: [...monthlySets].sort(([a], [b]) => a - b).map(([month, keys]) => ({ yearMonth: monthKey(month), uniqueActiveCorrespondents: keys.size, correspondentOccurrences: monthlyOccurrences.get(month) ?? 0 })), yearlyUniqueActiveCorrespondents: byYear, topCorrespondentYearCombinations: byYear.flatMap((year) => year.topCorrespondents.map((row) => ({ year: year.year, ...row }))).sort((a, b) => b.messageCount - a.messageCount || a.year - b.year || a.maskedIdentifier.localeCompare(b.maskedIdentifier)).slice(0, 50), longestObservedSpans: [...timelines].sort((a, b) => b.observedSpanMonths - a.observedSpanMonths || a.maskedIdentifier.localeCompare(b.maskedIdentifier)).slice(0, 50), mostRevivals: timelines.filter((row) => row.revivalCount > 0).sort((a, b) => b.revivalCount - a.revivalCount || a.maskedIdentifier.localeCompare(b.maskedIdentifier)).slice(0, 50), activeAtLeastFiveYears: timelines.filter((row) => row.activeYearCount >= 5).sort((a, b) => b.activeYearCount - a.activeYearCount || a.maskedIdentifier.localeCompare(b.maskedIdentifier)) }, focus2016To2019: { uniqueActiveCorrespondents: focusRows.length, exactAddressCorrespondents: focusRows.filter((row) => row.confidence === 'address').length, nameOnlyCorrespondents: focusRows.filter((row) => row.confidence === 'name-only').length, correspondentAppearances: focusRows.reduce((sum, row) => sum + row.monthlyActivity.filter((month) => Number(month.yearMonth.slice(0, 4)) >= 2016 && Number(month.yearMonth.slice(0, 4)) <= 2019).reduce((monthSum, month) => monthSum + month.messageCount, 0), 0) }, bulkSourceCandidates: timelines.filter((row) => row.bulkSourceCandidate), reconciliation: { totalMessageRows: totalRows, uniqueSourceIdentities: identities.size, metadataStatusTotal: statusTotal, directionTotal, recordsWithOrWithoutCorrespondents: recordsWith + recordsWithout, correspondentAppearances: appearances, timelineMessageTotal: timelineTotal, datedCorrespondentAppearances: datedAppearances, undatedCorrespondentAppearances: appearances - datedAppearances, monthlyOccurrenceTotal: monthlyTotal, yearlyOccurrenceTotal: yearlyTotal, passed: recordsWith + recordsWithout === totalRows && timelineTotal === appearances && monthlyTotal === datedAppearances && yearlyTotal === datedAppearances } };
+  if (!summary.reconciliation.passed) throw new Error('Gmail correspondent aggregates do not reconcile.'); if (outputPath) await atomicPrivateJson(outputPath, summary); return summary;
+}

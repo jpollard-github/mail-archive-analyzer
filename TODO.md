@@ -114,4 +114,16 @@
 
 - [ ] Define a separate privacy boundary before opening Contacts payloads
 
+## Gmail correspondent source bridge
+
+- [x] Derive Gmail correspondent timelines from the existing directed index
+- [x] Reconcile Gmail correspondent appearances and date coverage
+- [x] Align only exact normalized mailbox addresses across sources
+- [x] Keep name-only keys source-scoped
+- [x] Keep Gmail and Outlook counts and timelines separate
+- [x] Generate the private masked correspondent source report
+- [x] Generate the reveal-free sanitized correspondent source review
+- [x] Add fail-closed source-grounded privacy tests
+- [ ] Manually review masking, representative source rows, separate counts, Unicode mailbox display names, and the sanitized report
+
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

@@ -32,7 +32,7 @@
 - Never merge correspondent identities automatically. Manual alias mappings and candidate reviews remain private and ignored.
 - Preserve raw display names. Apply only NFC, trimming, or an exact reversible UTF-8/Latin-1 mojibake repair; never globally replace suspicious characters or mutate addresses.
 - Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
-- Sanitized review exports must contain stable masked IDs, no reveal payload, and pass a private-value scan before being described as shareable.
+- Sanitized review exports must use export-local opaque sequence IDs rather than address-derived digests, contain no reveal payload, and pass a private-value scan against an independent data-free HTML baseline before being described as shareable.
 - Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
 - Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule. The exact-overlap-adjusted row count subtracts confirmed pairs only and is not a canonical distinct-message count.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
