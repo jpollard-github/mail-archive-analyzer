@@ -45,6 +45,7 @@
 - Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
 - Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule. The exact-overlap-adjusted row count subtracts confirmed pairs only and is not a canonical distinct-message count.
 - Build correspondence archaeology only from existing ignored derived indexes. Treat “lost-contact candidate” as a deterministic mailbox observation, never a claim of friendship, relationship meaning, or person identity.
+- Keep the generated integrity-closeout pending artifact, the create-once human decision file, and completed validation outputs separate. Never overwrite human decisions or start Phase 5B from the closeout application command.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

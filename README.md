@@ -6,7 +6,7 @@ This repository contains code and synthetic fixtures only. Personal archives, id
 
 ## Status
 
-Central-directory archive composition, counts-only folder enumeration, envelope metadata, correspondence archaeology, and the Phase 4.7 evidence closeout are implemented. Phase 5A adds explicitly authorized local-only extraction for Outlook and Gmail subjects and canonical readable bodies, attachment metadata, Outlook and Google Contacts, and Outlook and Google Calendar. Phase 5A.2 forensically classifies failed representations, audits canonical markup residue, makes quality-class coverage explicit, separates attachment count/byte dimensions, preserves authoritative self identities, and creates a pending human closeout gate. The full source indexes remain separate and reconcile to 8,046 Outlook and 12,427 Gmail rows. Content-bearing records are compressed under ignored `working/`; local review reports start masked. No attachment binary content is decoded, persisted, hashed, inspected, or executed, and no external service processes real data.
+Central-directory archive composition, counts-only folder enumeration, envelope metadata, correspondence archaeology, and the Phase 4.7 evidence closeout are implemented. Phase 5A adds explicitly authorized local-only extraction for Outlook and Gmail subjects and canonical readable bodies, attachment metadata, Outlook and Google Contacts, and Outlook and Google Calendar. Phase 5A.2 forensically classifies failed representations, audits canonical markup residue, makes quality-class coverage explicit, separates attachment count/byte dimensions, preserves authoritative self identities, and creates a pending human closeout gate. A separate create-once decision file is bound to the pending artifact, private packet, root manifest, payload hashes, and run-state fingerprint; applying it validates readiness but never starts Phase 5B. The full source indexes remain separate and reconcile to 8,046 Outlook and 12,427 Gmail rows. Content-bearing records are compressed under ignored `working/`; local review reports start masked. No attachment binary content is decoded, persisted, hashed, inspected, or executed, and no external service processes real data.
 
 ## Setup
 
@@ -57,6 +57,8 @@ Use Node.js 24.16.0 and npm: `nvm use`, `npm install`, then `npm run verify`.
 - `npm run deep-context:integrity-audit` writes the failed-representation and canonical-markup-residue audits.
 - `npm run deep-context:integrity-closeout` writes the read-only pending human decision artifact and masked report; it does not authorize Phase 5B.
 - `npm run deep-context:integrity-closeout-packet` exports the bounded `deep-context-integrity-closeout` profile with hashes, caps, and full-stream exclusions.
+- `npm run deep-context:prepare-integrity-decisions` creates the private 28-item human decision template once and refuses to overwrite it.
+- `npm run deep-context:apply-integrity-decisions` validates human decisions, safety acknowledgements, current evidence fingerprints, and every packet payload, then writes separate masked completion outputs without starting Phase 5B.
 - `npm run export:private-analysis-review -- --profile phase4` writes an explicitly private, not-sanitized, compressed and size-capped bounded review ZIP under `working/review-packets/`. Use `--allow-oversize` only as an explicit override.
 - `npm run people:validate-map` validates a manual private person/address map and prepares non-binding candidates.
 - `npm run analyze:people` runs only after a real person map and identity configuration validate.

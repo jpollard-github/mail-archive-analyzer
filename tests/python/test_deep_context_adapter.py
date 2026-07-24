@@ -22,6 +22,7 @@ from scripts.deep_context_adapter import (
     html_to_text,
     normalize_calendar_identity,
     prepare_ical_lines,
+    required_probe_family_coverage,
     select_review_class,
     run_probe,
     segment_text,
@@ -29,6 +30,33 @@ from scripts.deep_context_adapter import (
 
 
 class DeepContextProbeTests(unittest.TestCase):
+    def test_required_probe_family_counts_are_computed_and_gate_reconciliation(self) -> None:
+        families = {
+            f"synthetic-family-{index}": {"safeToProceed": True}
+            for index in range(8)
+        }
+        passed = required_probe_family_coverage({
+            "families": families,
+            "requiredFamilyCount": 8,
+            "safeFamilyCount": 8,
+            "allRequiredFamiliesSafeToProceed": True,
+        })
+        self.assertEqual(passed["requiredProbeFamilyCount"], 8)
+        self.assertEqual(passed["safeProbeFamilyCount"], 8)
+        self.assertTrue(passed["countInvariantPassed"])
+        self.assertTrue(passed["passed"])
+
+        families["synthetic-family-7"]["safeToProceed"] = False
+        failed = required_probe_family_coverage({
+            "families": families,
+            "requiredFamilyCount": 8,
+            "safeFamilyCount": 8,
+            "allRequiredFamiliesSafeToProceed": True,
+        })
+        self.assertEqual(failed["safeProbeFamilyCount"], 7)
+        self.assertFalse(failed["countInvariantPassed"])
+        self.assertFalse(failed["passed"])
+
     def test_deterministic_probe_covers_all_required_families_without_decoding_binary(self) -> None:
         with tempfile.TemporaryDirectory(prefix="deep-probe-") as directory:
             root = Path(directory)
@@ -502,6 +530,14 @@ class DeepContextProbeTests(unittest.TestCase):
             write("outlook/contact-field-coverage-audit.json", {"photoPresentCount": 0})
             write("gmail/google-contacts-property-reconciliation.json", {"accountedMetadataOccurrences": {"PHOTO": 1}})
             write("thread-header-evidence-summary.json", {"edgeRows": 7})
+            write("deep-context-reconciliation.json", {
+                "passed": True,
+                "requiredProbeFamilyCoverage": {
+                    "requiredProbeFamilyCount": 8,
+                    "safeProbeFamilyCount": 8,
+                    "passed": True,
+                },
+            })
             (working / "self-identities.deep-review.json").write_text(json.dumps({"authoritativeOwnershipConfirmedCandidateCount": 1}))
             result = build_integrity_closeout(
                 root,

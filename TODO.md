@@ -213,6 +213,10 @@
 - [x] Separate source parse status from readable-representation status
 - [x] Preserve and reconcile noncanonical thread evidence
 - [x] Add the pending human integrity-closeout artifact and bounded closeout packet
+- [x] Replace the incomparable inventory/probe family labels with a computed required-probe integrity gate
+- [x] Add a create-once private 28-item human decision template bound to current packet and run-state hashes
+- [x] Add deterministic decision application, packet revalidation, safety acknowledgements, and a masked completed report
+- [x] Document the local human closeout sequence and future Phase 5B evidence boundaries
 - [ ] Manually complete every Phase 5A.1 and Phase 5A.2 closeout decision before Phase 5B
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

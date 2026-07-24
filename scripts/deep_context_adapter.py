@@ -3053,10 +3053,47 @@ def build_message_coverage_exceptions(root: Path) -> dict[str, object]:
     return result
 
 
-def reconciliation(root: Path, output_path: Path) -> dict[str, object]:
-    message_expected = {"outlook": 8046, "gmail": 12427}
+def required_probe_family_coverage(probe_decision: dict[str, object]) -> dict[str, object]:
+    families = probe_decision.get("families")
+    if not isinstance(families, dict):
+        raise ValueError("Probe decision lacks required family metadata.")
+    required_count = len(families)
+    safe_count = sum(
+        int(isinstance(value, dict) and value.get("safeToProceed") is True)
+        for value in families.values()
+    )
+    declared_required_count = int(probe_decision.get("requiredFamilyCount", -1))
+    declared_safe_count = int(probe_decision.get("safeFamilyCount", -1))
+    declared_all_safe = probe_decision.get("allRequiredFamiliesSafeToProceed") is True
+    count_invariant_passed = (
+        required_count == declared_required_count
+        and safe_count == declared_safe_count
+        and safe_count == required_count
+    )
+    return {
+        "requiredProbeFamilyCount": required_count,
+        "safeProbeFamilyCount": safe_count,
+        "declaredRequiredProbeFamilyCount": declared_required_count,
+        "declaredSafeProbeFamilyCount": declared_safe_count,
+        "declaredAllRequiredProbeFamiliesSafeToProceed": declared_all_safe,
+        "countInvariantPassed": count_invariant_passed,
+        "passed": count_invariant_passed and declared_all_safe,
+    }
+
+
+def reconciliation(
+    root: Path,
+    output_path: Path,
+    probe_decision_path: Path | None = None,
+    message_expected: dict[str, int] | None = None,
+) -> dict[str, object]:
+    message_expected = message_expected or {"outlook": 8046, "gmail": 12427}
+    probe_path = probe_decision_path or root / "probes/probe-decision.json"
+    probe_coverage = required_probe_family_coverage(
+        json.loads(probe_path.read_text(encoding="utf-8"))
+    )
     sources: dict[str, object] = {}
-    passed = True
+    passed = bool(probe_coverage["passed"])
     totals = Counter()
     for source_name in ("outlook", "gmail"):
         extraction = json.loads((root / source_name / "extraction-summary.json").read_text())
@@ -3106,16 +3143,18 @@ def reconciliation(root: Path, output_path: Path) -> dict[str, object]:
             "calendarRepresentationStatusCounts": calendar.get("representationStatusCounts", {}),
         }
     result = {
-        "version": 2,
+        "version": 3,
         "sources": sources,
-        "archiveInventoryFamilyCounts": {"outlookFamilies": 7, "requiredProbeFamilies": 8},
+        "requiredProbeFamilyCoverage": probe_coverage,
         "streamBytes": dict(totals),
-        "sourceMessageRowsReconciled": passed,
+        "sourceMessageRowsReconciled": all(
+            bool(value["messageRowsReconciled"]) for value in sources.values()
+        ),
         "exactOverlapDoesNotCreateCanonicalDistinctCount": True,
         "passed": passed,
     }
     if not passed:
-        raise ValueError("Source message row reconciliation failed.")
+        raise ValueError("Source message row or required probe-family reconciliation failed.")
     private_json(output_path, result)
     build_message_coverage_exceptions(root)
     return result
@@ -3298,6 +3337,7 @@ def build_integrity_closeout(root: Path, review_path: Path, report_path: Path) -
     contact = json.loads((root / "outlook/contact-field-coverage-audit.json").read_text(encoding="utf-8"))
     google_contacts = json.loads((root / "gmail/google-contacts-property-reconciliation.json").read_text(encoding="utf-8"))
     thread = json.loads((root / "thread-header-evidence-summary.json").read_text(encoding="utf-8"))
+    reconciliation_value = json.loads((root / "deep-context-reconciliation.json").read_text(encoding="utf-8"))
     original = [
         ("phase5a1-01", "Outlook corrected canonical-text samples", ["deep-context/deep-extraction-quality-samples.json"]),
         ("phase5a1-02", "Before/after Outlook canonical-source distribution", ["deep-context/outlook/body-representation-audit.json"]),
@@ -3355,6 +3395,7 @@ def build_integrity_closeout(root: Path, review_path: Path, report_path: Path) -
         "googlePhotoMetadataOccurrenceCount": google_contacts["accountedMetadataOccurrences"]["PHOTO"],
         "threadEvidenceRows": thread["edgeRows"],
         "identityEvidenceRows": identity["evidenceRows"],
+        "requiredProbeFamilyCoverage": reconciliation_value["requiredProbeFamilyCoverage"],
     }
     warnings = []
     for code, passed in [
@@ -3362,11 +3403,12 @@ def build_integrity_closeout(root: Path, review_path: Path, report_path: Path) -
         ("canonical-markup-residue-audit-failed", residue["passed"]),
         ("quality-selection-coverage-failed", coverage["passed"]),
         ("attachment-reconciliation-failed", attachment["passed"]),
+        ("required-probe-family-reconciliation-failed", reconciliation_value["passed"]),
     ]:
         if not passed:
             warnings.append(code)
     result = {
-        "version": 1,
+        "version": 2,
         "phase": "5A.2",
         "decisionCount": len(items),
         "pendingDecisionCount": len(items),
@@ -3768,6 +3810,7 @@ def main(argv: Iterable[str] | None = None) -> int:
     reconcile = subparsers.add_parser("reconcile")
     reconcile.add_argument("--root", type=Path, required=True)
     reconcile.add_argument("--output", type=Path, required=True)
+    reconcile.add_argument("--probe-decision", type=Path)
     quality = subparsers.add_parser("quality")
     quality.add_argument("--root", type=Path, required=True)
     quality.add_argument("--report", type=Path, required=True)
@@ -3834,7 +3877,11 @@ def main(argv: Iterable[str] | None = None) -> int:
         print(json.dumps({"evidenceRows": result["evidenceRows"], "selfIdentityCandidateCount": result["selfIdentityCandidateCount"], "acceptedPersonMapCreated": False}, separators=(",", ":")))
         return 0
     if arguments.command == "reconcile":
-        result = reconciliation(arguments.root, arguments.output)
+        result = reconciliation(
+            arguments.root,
+            arguments.output,
+            arguments.probe_decision,
+        )
         print(json.dumps({"sourceMessageRowsReconciled": result["sourceMessageRowsReconciled"], "passed": result["passed"]}, separators=(",", ":")))
         return 0
     if arguments.command == "quality":

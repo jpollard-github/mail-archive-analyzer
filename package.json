@@ -55,6 +55,8 @@
     "deep-context:quality-packet": "node --import tsx src/cli/deep-context-quality-packet.ts",
     "deep-context:integrity-packet": "node --import tsx src/cli/deep-context-integrity-packet.ts",
     "deep-context:integrity-closeout-packet": "node --import tsx src/cli/deep-context-integrity-closeout-packet.ts",
+    "deep-context:prepare-integrity-decisions": "node --import tsx src/cli/deep-context-prepare-integrity-decisions.ts",
+    "deep-context:apply-integrity-decisions": "node --import tsx src/cli/deep-context-apply-integrity-decisions.ts",
     "archive:inventory": "python3 scripts/olm_inventory.py",
     "analyze:years": "node --import tsx src/cli/summarize-years.ts",
     "analyze:activity": "node --import tsx src/cli/summarize-activity.ts",
