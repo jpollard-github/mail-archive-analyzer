@@ -14,6 +14,13 @@ void test('privacy boundary allows ordinary repository files', () => {
   for (const path of ['README.md', 'src/cli/inspect-archive.ts', 'package.json', 'private-data/mail-identities.example.json', 'private-data/correspondent-aliases.example.json', 'private-data/person-email-map.example.json']) assert.doesNotThrow(() => assertSafeReviewPath(path), path);
 });
 
+void test('repository review excludes private analysis review packets', () => {
+  assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-phase4-fixture.zip'));
+  assert.throws(() => assertSafeReviewPath('working/deep-context/message-content.ndjson.gz'));
+  assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-deep-extraction-quality-fixture.zip'));
+  assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-deep-context-integrity-fixture.zip'));
+});
+
 void test('selection is unique, sorted, and limited to regular files', async (context) => {
   const directory = await mkdtemp(join(tmpdir(), 'repo-review-'));
   context.after(async () => rm(directory, { recursive: true, force: true }));

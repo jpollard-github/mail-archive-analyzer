@@ -108,11 +108,11 @@
 
 ### Deferred Google Calendar source adapter
 
-- [ ] Define a separate privacy boundary before opening Calendar payloads
+- [x] Define and implement the Phase 5A local-only Calendar privacy boundary
 
 ### Deferred Google Contacts source adapter
 
-- [ ] Define a separate privacy boundary before opening Contacts payloads
+- [x] Define and implement the Phase 5A local-only Contacts privacy boundary
 
 ## Gmail correspondent source bridge
 
@@ -136,7 +136,83 @@
 - [x] Produce a private masked correspondence archaeology report
 - [x] Produce the experimental private GhostLynks evidence artifact
 - [x] Produce a bounded reveal-free sanitized review
-- [ ] Manually review the private archaeology report
-- [ ] Manually review the sanitized archaeology report
+- [x] Manually review the private archaeology report (July 22, 2026)
+- [x] Manually review the sanitized archaeology report (July 22, 2026)
+
+## Phase 4.5: evidence lock-in and review packets
+
+- [x] Preserve private provisional early insights
+- [x] Separate individual Outlook-window eligibility from comparison usability
+- [x] Render years as plain four-digit strings
+- [x] Add ratio-only and volume-aware reciprocity rankings
+- [x] Enrich candidates with existing folder and Gmail-label evidence
+- [x] Add deterministic self, organization/service, alias-fragmentation, and bulk-conflict review flags
+- [x] Produce private lost-contact and bulk-heuristic review files
+- [x] Produce the private masked archaeology supplement
+- [x] Add an allowlisted private Phase 4 review-packet workflow
+- [ ] Manually review the corrected private archaeology report
+- [ ] Manually review the private Phase 4.5 supplement
+- [ ] Manually review candidate flags and decisions
+- [ ] Manually inspect the private review-packet manifest and listing
+
+## Phase 4.7: evidence semantics and true packet bounds
+
+- [x] Keep the base archaeology summary immutable and write a provenance-linked enriched summary
+- [x] Replace weak self-name substring matching with explicit or corroborated evidence
+- [x] Separate owned-address candidates from proxy, service, shared-mailbox, and display-name-only associations
+- [x] Restrict HTML reveal payloads to private labels actually rendered
+- [x] Add semantic navigation, readable metric names, metric-aware formatting, table headers, report findings, and corrected numbering
+- [x] Produce explicit bounded-summary and bounded-context artifacts with selection and truncation metadata
+- [x] Require exactly eight private early-insight documents, including the Phase 4.7 correction record
+- [x] Compress the private packet, clarify manifest counts and self-reference, and enforce a default size cap
+- [x] Add metadata-only deep-context preflight and a tracked storage contract
+- [ ] Manually review the Phase 4.7 private outputs and packet
+
+## Phase 5A: deep-context extraction foundation
+
+- [x] Complete and record the Phase 4.7 closeout gate
+- [x] Add interruption-safe run state and resource/source-integrity preflight
+- [x] Probe all eight required payload and attachment-reference families
+- [x] Reconcile full Outlook and Gmail message context streams
+- [x] Extract source-separated Outlook and Google Contacts
+- [x] Extract source-separated Outlook and Google Calendar without recurrence expansion
+- [x] Validate reversible canonical-text spans
+- [x] Build thread-header evidence without canonical conversation merging
+- [x] Build identity evidence and leave all self candidates unselected
+- [x] Reconcile source rows and compressed/uncompressed stream sizes
+- [x] Generate the masked bounded quality report
+- [x] Generate the allowlisted `deep-extraction-quality` private packet
+- [ ] Manually review the Phase 5A checklist and decide whether Phase 5B is authorized
+
+## Phase 5A.1: deep-context integrity repair
+
+- [x] Correct Outlook nominal-plain HTML classification and audit body sources
+- [x] Normalize Outlook Contact notes and Calendar descriptions
+- [x] Parse and reconcile grouped Google vCard properties
+- [x] Classify all Google Calendar physical-line anomalies
+- [x] Separate Outlook Calendar parse and recurrence counters
+- [x] Normalize Calendar organizer and attendee evidence
+- [x] Reconcile logical Outlook references with physical ZIP entries without opening binaries
+- [x] Add stratified anomaly-focused quality samples and message-coverage exceptions
+- [x] Tighten signature, history, and weak thread evidence
+- [x] Regenerate identity evidence without creating a person map or address merge
+- [x] Add the bounded `deep-context-integrity` packet
+- [ ] Complete the sixteen-item manual integrity-review checklist before Phase 5B
+
+## Phase 5A.2: evidence recovery and integrity closeout
+
+- [x] Classify and reconcile every previously failed readable representation
+- [x] Audit all canonical message, Contact-note, and Calendar-description text for active markup residue
+- [x] Replace single-reason sample selection with multi-reason rows and a class-coverage matrix
+- [x] Separate attachment first/all matches, logical declared bytes, physical ZIP bytes, and match evidence
+- [x] Detect duplicate ZIP paths and use occurrence-qualified physical identities
+- [x] Preserve authoritative configured self ownership without selecting new addresses
+- [x] Add bounded signature-evidence distributions, warnings, and masked review samples
+- [x] Audit Outlook Contact fields and correct photo-flag semantics
+- [x] Reconcile Google PHOTO occurrences as preserved metadata
+- [x] Separate source parse status from readable-representation status
+- [x] Preserve and reconcile noncanonical thread evidence
+- [x] Add the pending human integrity-closeout artifact and bounded closeout packet
+- [ ] Manually complete every Phase 5A.1 and Phase 5A.2 closeout decision before Phase 5B
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

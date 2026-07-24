@@ -36,7 +36,24 @@ export type RankingRow = {
   value: number;
   messageAppearances: number;
   reciprocity?: number;
+  reciprocalVolumeScore?: number;
   bulkCandidate: boolean;
+};
+
+export type CandidateEvidence = {
+  outlookFolderCounts: Array<{ path: string; appearanceCount: number }>;
+  topOutlookFolderPaths: Array<{ path: string; appearanceCount: number }>;
+  gmailLabelCounts: Array<{ label: string; appearanceCount: number }>;
+  topGmailLabels: Array<{ label: string; appearanceCount: number }>;
+  friendsFolderAppearanceCount: number;
+  userAuthoredCategoryAppearanceCount: number;
+  selfIdentityEvidence: Array<{ type: 'exact-configured-address' | 'exact-full-known-name' | 'strong-local-part-match' | 'sent-only-or-self-direction' | 'identity-candidate-sender-evidence' | 'explicit-private-config'; compatible: boolean }>;
+  selfIdentityConfidence: 'none' | 'low' | 'medium' | 'high';
+  selfIdentityReviewNeeded: boolean;
+  organizationOrServiceReviewNeeded: boolean;
+  aliasFragmentationReviewNeeded: boolean;
+  bulkHeuristicConflict: boolean;
+  humanReviewPriority: number;
 };
 
 export type LostContactCandidate = {
@@ -57,6 +74,7 @@ export type LostContactCandidate = {
   gmail: ArchaeologySourceMetrics;
   outlook: ArchaeologySourceMetrics;
   caveat: string;
+  evidence?: CandidateEvidence;
 };
 
 export type SurpriseCard = {

@@ -1,0 +1,5 @@
+import { resolve } from 'node:path';
+import { defaultArchaeologyEvidencePaths, generateArchaeologyEvidence, migrateArchaeologyEvidenceConfig } from '../lib/archaeology-evidence.js';
+
+const paths = defaultArchaeologyEvidencePaths(); const migration = await migrateArchaeologyEvidenceConfig(resolve('working/phase4.5-private-config.json'), paths.config); const result = await generateArchaeologyEvidence(paths);
+console.log(JSON.stringify({ configMigrated: migration.migrated, configByteEqualityVerified: migration.byteEqualityVerified, outputPaths: ['working/early-insights', 'working/correspondence-archaeology-enriched-summary.json', 'working/correspondence-archaeology-summary.phase4.bounded.json', 'working/review-context.phase4.bounded.json', 'working/evidence-semantics.review.json', 'working/archaeology-derivation-config.review.json', 'working/correspondence-archaeology-supplement.json', 'working/mail-correspondence-archaeology-report.html', 'working/mail-correspondence-archaeology-supplement.html', 'working/lost-contact.review.json', 'working/bulk-heuristic.review.json'], ...result }));

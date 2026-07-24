@@ -19,7 +19,7 @@ function mapping(summary: PrivateSummary): Map<string, string> {
   const ids = new Set<string>(); for (const rows of Object.values(summary.privateLookup)) for (const row of rows) ids.add(row.privateId); for (const row of summary.lostContactCandidates) ids.add(row.privateId); for (const row of summary.surprisesInsideThisArchive) ids.add(row.privateId); return new Map([...ids].sort().map((id, index) => [id, opaque(index)]));
 }
 const replaceId = <T extends { privateId: string }>(row: T, ids: Map<string, string>): Omit<T, 'privateId'> & { opaqueId: string } => { const { privateId, ...rest } = row; return { ...rest, opaqueId: ids.get(privateId) ?? 'Mailbox-unknown' }; };
-const stripPrivate = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).filter(([key]) => !['key', 'displayLabel', 'privateId'].includes(key)));
+const stripPrivate = (value: Record<string, unknown>): Record<string, unknown> => Object.fromEntries(Object.entries(value).filter(([key]) => !['key', 'displayLabel', 'privateId', 'evidence'].includes(key)));
 const safeWithId = (value: { privateId: string; [key: string]: unknown }): { privateId: string; [key: string]: unknown } => ({ privateId: value.privateId, ...Object.fromEntries(Object.entries(value).filter(([key]) => !['key', 'displayLabel', 'privateId'].includes(key))) });
 
 export function sanitizeCorrespondenceArchaeology(summary: PrivateSummary): SanitizedSummary {
