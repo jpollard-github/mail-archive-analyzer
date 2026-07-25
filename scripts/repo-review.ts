@@ -12,6 +12,11 @@ const safePrivateExamples = new Set([
   'private-data/mail-identities.example.json',
   'private-data/person-email-map.example.json',
 ]);
+const localUntrackedReviewNotePattern = /^docs\/mail-archive-phase-[a-z0-9-]+\.md$/u;
+
+export function isLocalUntrackedReviewNote(path: string): boolean {
+  return localUntrackedReviewNotePattern.test(path);
+}
 
 export function assertSafeReviewPath(path: string): void {
   if (path.length === 0 || isAbsolute(path) || path.includes('\\')) throw new Error(`Unsafe repository-review path: ${path}`);

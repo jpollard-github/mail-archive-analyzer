@@ -182,7 +182,7 @@
 - [x] Reconcile source rows and compressed/uncompressed stream sizes
 - [x] Generate the masked bounded quality report
 - [x] Generate the allowlisted `deep-extraction-quality` private packet
-- [ ] Manually review the Phase 5A checklist and decide whether Phase 5B is authorized
+- [x] Manually review the Phase 5A checklist and decide whether Phase 5B is authorized
 
 ## Phase 5A.1: deep-context integrity repair
 
@@ -197,7 +197,7 @@
 - [x] Tighten signature, history, and weak thread evidence
 - [x] Regenerate identity evidence without creating a person map or address merge
 - [x] Add the bounded `deep-context-integrity` packet
-- [ ] Complete the sixteen-item manual integrity-review checklist before Phase 5B
+- [x] Complete the sixteen-item manual integrity-review checklist before Phase 5B
 
 ## Phase 5A.2: evidence recovery and integrity closeout
 
@@ -217,6 +217,47 @@
 - [x] Add a create-once private 28-item human decision template bound to current packet and run-state hashes
 - [x] Add deterministic decision application, packet revalidation, safety acknowledgements, and a masked completed report
 - [x] Document the local human closeout sequence and future Phase 5B evidence boundaries
-- [ ] Manually complete every Phase 5A.1 and Phase 5A.2 closeout decision before Phase 5B
+- [x] Manually complete every Phase 5A.1 and Phase 5A.2 closeout decision before Phase 5B
+
+## Phase 5B: conservative person resolution and mailbox atlas
+
+- [x] Validate the completed Phase 5A human closeout gate
+- [x] Audit explicitly confirmed self-identity additions against existing derived streams
+- [x] Build exact-address cross-source mailbox entities without natural-person claims
+- [x] Preserve source-separated counts, names, dates, Contact, Calendar, signature, folder, and label evidence
+- [x] Create only pairwise person-resolution candidates without transitive merging
+- [x] Keep service, organization, shared, role, self, signature, phone, fax, name, and timeline cautions visible
+- [x] Reconcile mailbox IDs, candidate references, source totals, and the no-accepted-map boundary
+- [x] Create the hash-bound private candidate decision template once with every item pending
+- [x] Generate the masked private person-resolution report
+- [x] Generate the source-separated mailbox-level correspondent atlas preview
+- [x] Add the bounded `phase5b-person-resolution` private packet profile
+- [x] Add synthetic safety, packet, and repository-review exclusion tests
+- [ ] Manually review every Phase 5B candidate before any accepted cross-address map
+
+## Phase 5B.1: candidate-quality repair and mailbox-first analysis gate
+
+- [x] Make display name, timeline, folder, label, frequency, signature, phone, fax, Calendar, thread, and activity evidence corroborating-only
+- [x] Restrict candidate formation to existing explicit private maps and exact same-record Contact co-membership
+- [x] Replace same-name pairwise cliques with bounded connected-component alias signals
+- [x] Add the before/after candidate-inflation audit
+- [x] Add exact-hash, zero-human-edit decision-template supersession
+- [x] Reconcile independent candidates, alias-signal exclusions, source boundaries, and the no-accepted-map boundary
+- [x] Separate decision candidates, alias signals, service risks, and mailbox-first limitations in masked reports and atlas
+- [x] Add mailbox-first Phase 5C readiness while keeping person-resolved readiness false
+- [x] Update the bounded private packet and repository-review exclusions
+
+## Phase 5C.0: input contract and metric specification
+
+- [x] Bind the exact Phase 5B.1 completion fields, packet hashes, nonprivate counts, run-state hash, and decision metadata
+- [x] Inventory existing ignored derived inputs by hash, bytes, rows, source scope, and schema paths without retaining sample values
+- [x] Define exact-mailbox, existing explicit-map, and unresolved-fragmentation identity units
+- [x] Record deterministic metric specification v1 and bounded later-text caps without calculating real results
+- [x] Record ready, partial, and blocked status for all ten proposed question sections with Questions 6–8 failing closed
+- [x] Add a separate atomic, private, stale-refusing Phase 5C run state without mutating the Phase 5A/5B run state
+- [x] Generate the ignored Phase 5C.0 contract JSON, metric JSON, HTML feasibility report, and completion artifact
+- [x] Keep human-question analysis, excerpts, evidence cards, final report/checklist, and private packet out of Phase 5C.0
+- [x] Add fictional tests for corroborating-only names, Contact candidates, supersession, empty queues, and readiness
+- [ ] Manually review every corrected independent candidate before any future accepted-map workflow
 
 See `docs/olm-parser-spike.md` for feasibility findings and the next experiment.

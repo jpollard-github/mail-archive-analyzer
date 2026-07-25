@@ -100,10 +100,26 @@ const DEEP_CONTEXT_INTEGRITY_CLOSEOUT_FILES = new Set([
   'self-identities.deep-review.json',
   'person-resolution-preflight.json',
 ]);
+const PHASE5B_PERSON_RESOLUTION_FILES = new Set([
+  'deep-context/phase5b-self-identity-delta.json',
+  'deep-context/person-resolution/mailbox-entity-summary.json',
+  'deep-context/person-resolution/person-resolution-candidates.json',
+  'deep-context/person-resolution/person-resolution-candidate-evidence.ndjson.gz',
+  'deep-context/person-resolution/candidate-inflation-audit.json',
+  'deep-context/person-resolution/display-name-alias-signals.json',
+  'deep-context/person-resolution/display-name-alias-signals-report.html',
+  'deep-context/person-resolution/person-resolution-decision-template-metadata.json',
+  'deep-context/person-resolution/person-resolution-reconciliation.json',
+  'deep-context/person-resolution/person-resolution-review-report.html',
+  'deep-context/person-resolution/phase5b-mailbox-first.completed.json',
+  'deep-context/person-resolution/phase5b-mailbox-first-completed-report.html',
+  'deep-context/correspondent-atlas-preview.json',
+  'deep-context/correspondent-atlas-preview-report.html',
+]);
 const FORBIDDEN_EXTENSIONS = new Set(['.olm', '.mbox', '.ics', '.vcf', '.vcard', '.pst', '.ost', '.bin', '.jpg', '.jpeg', '.png', '.gif', '.pdf', '.doc', '.docx']);
 
 export function assertPrivatePacketAllowlisted(path: string, profile = 'phase4'): void {
-  if (!new Set(['phase4', 'deep-extraction-quality', 'deep-context-integrity', 'deep-context-integrity-closeout']).has(profile)) throw new Error(`Unknown private review profile: ${profile}`);
+  if (!new Set(['phase4', 'deep-extraction-quality', 'deep-context-integrity', 'deep-context-integrity-closeout', 'phase5b-person-resolution']).has(profile)) throw new Error(`Unknown private review profile: ${profile}`);
   if (!path || isAbsolute(path) || path.includes('\\') || path.split('/').some((part) => !part || part === '..')) throw new Error(`Private packet path is unsafe: ${path}`);
   if (path.toLocaleLowerCase('en-US').includes('private-data/') || FORBIDDEN_EXTENSIONS.has(extname(path).toLocaleLowerCase('en-US'))) throw new Error(`Private packet path is forbidden: ${path}`);
   const allowed = profile === 'phase4'
@@ -112,7 +128,9 @@ export function assertPrivatePacketAllowlisted(path: string, profile = 'phase4')
       ? DEEP_EXTRACTION_QUALITY_FILES.has(path)
       : profile === 'deep-context-integrity'
         ? DEEP_CONTEXT_INTEGRITY_FILES.has(path)
-        : DEEP_CONTEXT_INTEGRITY_CLOSEOUT_FILES.has(path);
+        : profile === 'deep-context-integrity-closeout'
+          ? DEEP_CONTEXT_INTEGRITY_CLOSEOUT_FILES.has(path)
+          : PHASE5B_PERSON_RESOLUTION_FILES.has(path);
   if (!allowed) throw new Error(`Private packet path is outside the profile allowlist: ${path}`);
 }
 
@@ -127,7 +145,7 @@ function assertBounded(value: unknown, name: string): void {
 }
 
 export async function exportPrivateAnalysisReview(options: { workingRoot?: string; outputDirectory?: string; profile?: string; now?: Date; maxBytes?: number; allowOversize?: boolean } = {}): Promise<{ packetPath: string; archiveEntryCount: number; hashedPayloadEntryCount: number; sizeBytes: number }> {
-  const workingRoot = resolve(options.workingRoot ?? 'working'); const outputDirectory = resolve(options.outputDirectory ?? join(workingRoot, 'review-packets')); const profile = options.profile ?? 'phase4'; const now = options.now ?? new Date(); const maxBytes = options.maxBytes ?? (profile === 'deep-extraction-quality' || profile === 'deep-context-integrity' || profile === 'deep-context-integrity-closeout' ? 25 * 1024 * 1024 : 15 * 1024 * 1024);
+  const workingRoot = resolve(options.workingRoot ?? 'working'); const outputDirectory = resolve(options.outputDirectory ?? join(workingRoot, 'review-packets')); const profile = options.profile ?? 'phase4'; const now = options.now ?? new Date(); const maxBytes = options.maxBytes ?? (profile === 'deep-extraction-quality' || profile === 'deep-context-integrity' || profile === 'deep-context-integrity-closeout' || profile === 'phase5b-person-resolution' ? 25 * 1024 * 1024 : 15 * 1024 * 1024);
   let selected: string[];
   if (profile === 'phase4') {
     const earlyDirectory = join(workingRoot, 'early-insights'); const earlyNames = (await readdir(earlyDirectory)).filter((name) => /^0\d-[a-z0-9-]+\.md$/u.test(name)).sort(); if (JSON.stringify(earlyNames) !== JSON.stringify([...EARLY_NAMES].sort())) throw new Error('Private packet requires exactly the eight expected early-insight files.');
@@ -148,6 +166,25 @@ export async function exportPrivateAnalysisReview(options: { workingRoot?: strin
     for (const key of ['containsAttachmentBytes', 'containsFullContacts', 'containsFullCalendar']) if (bounded[key] !== false) throw new Error(`Integrity closeout samples do not explicitly exclude ${key}.`);
     const closeout = JSON.parse(await readFile(join(workingRoot, 'deep-context/integrity-closeout.review.json'), 'utf8')) as Record<string, unknown>;
     if (closeout.phase5BBlocked !== true || closeout.pendingDecisionCount !== closeout.decisionCount || closeout.acceptedDecisionCount !== 0) throw new Error('Integrity closeout review decisions are not all pending.');
+  } else if (profile === 'phase5b-person-resolution') {
+    selected = [...PHASE5B_PERSON_RESOLUTION_FILES].sort();
+    const candidates = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/person-resolution-candidates.json'), 'utf8')) as Record<string, unknown>;
+    const aliasSignals = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/display-name-alias-signals.json'), 'utf8')) as Record<string, unknown>;
+    const atlas = JSON.parse(await readFile(join(workingRoot, 'deep-context/correspondent-atlas-preview.json'), 'utf8')) as Record<string, unknown>;
+    assertBounded(candidates, 'Phase 5B person-resolution candidates');
+    assertBounded(aliasSignals, 'Phase 5B display-name alias signals');
+    assertBounded(atlas, 'Phase 5B correspondent atlas preview');
+    for (const row of [candidates, aliasSignals, atlas]) {
+      for (const key of ['containsAttachmentBytes', 'containsFullContacts', 'containsFullCalendar']) {
+        if (row[key] !== false) throw new Error(`Phase 5B packet input does not explicitly exclude ${key}.`);
+      }
+    }
+    const metadata = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/person-resolution-decision-template-metadata.json'), 'utf8')) as Record<string, unknown>;
+    if (metadata.humanDecisionContentsIncluded !== false || metadata.reviewerNotesIncluded !== false || metadata.acceptedCrossAddressMapCreated !== false) throw new Error('Phase 5B decision metadata violates the packet boundary.');
+    const audit = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/candidate-inflation-audit.json'), 'utf8')) as Record<string, unknown>;
+    if (audit.passed !== true || audit.afterStateCorroboratingOnlyCandidateCount !== 0) throw new Error('Phase 5B candidate-inflation audit did not pass.');
+    const completion = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/phase5b-mailbox-first.completed.json'), 'utf8')) as Record<string, unknown>;
+    if (completion.mailboxFirstPhase5CReady !== true || completion.personResolvedPhase5CReady !== false || completion.phase5CStartedAutomatically !== false) throw new Error('Phase 5B mailbox-first completion boundary is invalid.');
   } else {
     throw new Error(`Unknown private review profile: ${profile}`);
   }

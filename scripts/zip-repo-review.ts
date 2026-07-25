@@ -1,7 +1,7 @@
 import { mkdir, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { validateReviewFiles } from './repo-review.js';
+import { isLocalUntrackedReviewNote, validateReviewFiles } from './repo-review.js';
 
 function run(command: string, arguments_: string[], cwd: string): string {
   const result = spawnSync(command, arguments_, { cwd, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024 });
@@ -10,8 +10,12 @@ function run(command: string, arguments_: string[], cwd: string): string {
 }
 
 const repositoryRoot = process.cwd();
-const selectedOutput = run('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], repositoryRoot);
-const selectedPaths = selectedOutput.split('\0').filter((path) => path.length > 0);
+const trackedOutput = run('git', ['ls-files', '--cached', '-z'], repositoryRoot);
+const untrackedOutput = run('git', ['ls-files', '--others', '--exclude-standard', '-z'], repositoryRoot);
+const trackedPaths = trackedOutput.split('\0').filter((path) => path.length > 0);
+const untrackedPaths = untrackedOutput.split('\0')
+  .filter((path) => path.length > 0 && !isLocalUntrackedReviewNote(path));
+const selectedPaths = [...trackedPaths, ...untrackedPaths];
 const safePaths = await validateReviewFiles(repositoryRoot, selectedPaths);
 if (safePaths.length === 0) throw new Error('No safe files were selected for repository review.');
 
@@ -27,4 +31,3 @@ for (const path of listing) await validateReviewFiles(repositoryRoot, [path]);
 
 const archiveMetadata = await stat(archivePath);
 console.log(JSON.stringify({ archivePath: `repo-reviews/${archiveName}`, fileCount: safePaths.length, sizeBytes: archiveMetadata.size, privacyCheck: 'passed' }));
-
