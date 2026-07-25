@@ -9,7 +9,7 @@ The original human questions remain the goal. Analytical translations make each 
 - **Currently available evidence:** source-separated sent/received counts, active months, observed spans, exact mailbox alignment, folder/label evidence, and volume-aware reciprocity.
 - **Practical analytical translation:** rank eligible exact mailboxes separately by source using qualifying message counts, active months, sent/received support, and transparent reciprocity; show unresolved-fragmentation cautions.
 - **Known limitations:** one person may use multiple mailboxes; service/shared mailboxes require caution; volume does not prove importance or relationship quality.
-- **Current readiness:** ready for deterministic exact-mailbox analysis.
+- **Current readiness:** complete for this trial. Six reviewed integrated rankings and six supporting rankings per source are available under ignored private output at `working/questions/corresponded-most/reviewed/`. Explicit merges and exclusions are confined to the Question 1 overlay; no global identity map was changed.
 
 ## 2. Why did I stop corresponding with friends around 2016?
 

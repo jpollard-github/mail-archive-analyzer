@@ -41,7 +41,7 @@ void test('package exposes the small canonical command surface', async () => {
 });
 
 void test('catalog is unique, complete, and points to existing entry points', async () => {
-  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 74);
+  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 75);
   assert.equal(
     new Set(MAIL_ARCHIVE_COMMANDS.map((entry) => entry.command)).size,
     MAIL_ARCHIVE_COMMANDS.length,

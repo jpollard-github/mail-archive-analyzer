@@ -305,6 +305,17 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
   define('analysis activity', 'Generate monthly, annual, lifecycle, and activity-pulse aggregates.', [node('src/cli/summarize-activity.ts')], ['analyze:activity']),
   define('analysis correspondents', 'Generate private correspondent timelines and indicators.', [node('src/cli/summarize-correspondents.ts')], ['analyze:correspondents']),
 
+  define('questions corresponded-most', 'Answer who the user corresponded with most; prepare or apply its bounded correction review with an explicit mode.', [node('src/cli/analyze-corresponded-most.ts')], [], {
+    requiredInputs: [
+      'Bound mailbox entities, mailbox summary, alias signals, input contract, completion, and metric specification',
+    ],
+    principalOutputs: [
+      'working/questions/corresponded-most/',
+      'working/review-packets/mail-analysis-private-corresponded-most-*.zip',
+      'working/review-packets/mail-analysis-private-corresponded-most-reviewed-*.zip',
+    ],
+  }),
+
   define('report activity', 'Render the private masked activity report.', [node('src/cli/generate-activity-report.ts')], ['report:activity']),
   define('report correspondents', 'Render the private masked correspondent report.', [node('src/cli/generate-correspondent-report.ts')], ['report:correspondents']),
   define('review sanitized', 'Export the legacy sanitized review bundle.', [node('src/cli/export-sanitized-review.ts')], ['export:sanitized-review'], {

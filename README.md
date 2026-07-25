@@ -4,7 +4,7 @@ Mail Archive Analyzer is a local TypeScript and standard-library Python toolkit 
 
 ## Current state
 
-The extraction and evidence foundation is complete, semantic identity and mailbox-analysis modules are in place, and the mailbox-analysis input contract is complete. Exact-mailbox analysis is ready for the first deterministic questions. No cross-address person map has been accepted, the candidate queue contains zero rows, and 91 alias-signal groups remain limitations rather than decisions. Real human-question analysis has not started; Questions 1–3 are the intended first batch.
+The extraction and evidence foundation is complete, semantic identity and mailbox-analysis modules are in place, and the mailbox-analysis input contract is complete. The first deterministic question, “Who did I correspond with most?”, now has a reviewed Question 1-only correction overlay, concise integrated answer, and detailed source-specific appendices under ignored private output. No global cross-address person map has been accepted, and unresolved alias signals remain limitations rather than automatic decisions. Questions 2–3 remain the next intended analyses.
 
 See [current state](docs/current-state.md) and the [human questions charter](docs/questions.md).
 
@@ -39,6 +39,9 @@ npm run mail -- archive inventory <archive-path>
 # Build reports from their documented existing inputs
 npm run mail -- report activity
 npm run mail -- report correspondents
+
+# Answer the completed first deterministic mailbox question
+npm run mail -- questions corresponded-most
 
 # Export an explicitly selected private review profile
 npm run mail -- review private-analysis --profile <profile>

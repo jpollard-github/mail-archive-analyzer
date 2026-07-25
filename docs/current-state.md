@@ -28,13 +28,14 @@ These outputs remain under `working/`. Source archives and private configuration
 
 ## Analysis readiness
 
-The mailbox-analysis input contract is complete. Exact-mailbox analysis is ready for the first deterministic questions:
+The mailbox-analysis input contract is complete. Question 1 now has six rankings in integrated, Outlook-only, and Gmail-only views, plus a concise reviewed answer, masked appendices, and bounded private packet under `working/`. Four explicit human-reviewed merges apply only inside this answer; no global person map or mailbox-entity artifact was changed.
 
-1. correspondence volume and sustained reciprocity;
-2. observable fades, gaps, cliffs, and revivals, with archive-boundary cautions;
-3. Gmail changes from 2016 through 2019 using available mailbox, year, label, and direction evidence.
+The next deterministic questions are:
 
-Real human-question analysis has not started. Questions involving causal “why,” authored-text interpretation, canonical conversations, mood, health, relationships, or life events remain limited and require explicit safeguards. See the [questions charter](questions.md).
+1. observable fades, gaps, cliffs, and revivals, with archive-boundary cautions;
+2. Gmail changes from 2016 through 2019 using available mailbox, year, label, and direction evidence.
+
+Questions involving causal “why,” authored-text interpretation, canonical conversations, mood, health, relationships, or life events remain limited and require explicit safeguards. See the [questions charter](questions.md).
 
 ## What to run
 

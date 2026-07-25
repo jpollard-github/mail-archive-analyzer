@@ -3,7 +3,7 @@
 ## Next: first deterministic answer batch
 
 - [ ] Specify the bounded output shape for Questions 1–3 in `docs/questions.md`.
-- [ ] Calculate exact-mailbox, source-separated results for “Who did I correspond with most?”
+- [x] Calculate exact-mailbox, source-separated results for “Who did I correspond with most?”
 - [ ] Describe the observable 2016 correspondence changes while keeping causal “why” interpretations explicitly unproven.
 - [ ] Compare Gmail correspondence from 2016 through 2019 using year, label, direction, and exact-mailbox evidence.
 - [ ] Review the first batch locally before widening scope or adding bounded text evidence.
