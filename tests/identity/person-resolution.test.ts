@@ -5,25 +5,27 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { gzipSync } from 'node:zlib';
-import { assertPrivatePacketAllowlisted, exportPrivateAnalysisReview } from '../src/lib/private-analysis-review.js';
+import { assertPrivatePacketAllowlisted, exportPrivateAnalysisReview } from '../../src/lib/private-analysis-review.js';
+import { buildCorrespondentAtlasPreview } from '../../src/analysis/correspondent-atlas.js';
+import { completeMailboxAnalysisReadiness } from '../../src/analysis/mailbox-readiness.js';
+import { buildDisplayNameAliasSignals } from '../../src/identity/alias-signals.js';
 import {
-  buildCorrespondentAtlasPreview,
-  buildDisplayNameAliasSignals,
-  buildMailboxEntityIndex,
-  buildPersonResolutionCandidates,
-  completeMailboxFirstPhase5CGate,
-  defaultPhase5BPaths,
-  generateCorrespondentAtlasPreviewReport,
-  generatePersonResolutionReviewReport,
   preparePersonResolutionDecisions,
-  reconcilePersonResolution,
-  sha256File,
   supersedeUntouchedPersonResolutionDecisions,
   validatePersonResolutionDecisionBindings,
-  validatePhase5BEntryGate,
-  type Phase5BPaths,
-} from '../src/lib/phase5b-person-resolution.js';
-import type { MailboxEntity, PersonResolutionCandidateFile } from '../src/model/phase5b-person-resolution.js';
+} from '../../src/identity/decisions.js';
+import { buildMailboxEntityIndex } from '../../src/identity/mailbox-index.js';
+import {
+  defaultPersonResolutionPaths,
+  sha256File,
+  type PersonResolutionPaths,
+} from '../../src/identity/paths.js';
+import { buildPersonResolutionCandidates } from '../../src/identity/person-candidates.js';
+import { reconcilePersonResolution } from '../../src/identity/reconciliation.js';
+import { validatePersonResolutionEntry } from '../../src/identity/self-identities.js';
+import { generateCorrespondentAtlasPreviewReport } from '../../src/reporting/correspondent-atlas-report.js';
+import { generatePersonResolutionReviewReport } from '../../src/reporting/person-resolution-report.js';
+import type { MailboxEntity, PersonResolutionCandidateFile } from '../../src/identity/model.js';
 
 const mailbox = (address: string, name?: string): Record<string, unknown> => ({
   address,
@@ -96,13 +98,13 @@ function readGzipRows<T>(path: string): T[] {
   return result.stdout.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line) as T);
 }
 
-async function fixture(root: string): Promise<Phase5BPaths> {
+async function fixture(root: string): Promise<PersonResolutionPaths> {
   const workingRoot = join(root, 'working');
   const deepRoot = join(workingRoot, 'deep-context');
   const resolutionRoot = join(deepRoot, 'person-resolution');
   const privateRoot = join(root, 'private-data');
-  const paths: Phase5BPaths = {
-    ...defaultPhase5BPaths(),
+  const paths: PersonResolutionPaths = {
+    ...defaultPersonResolutionPaths(),
     workingRoot,
     deepRoot,
     resolutionRoot,
@@ -136,7 +138,7 @@ async function fixture(root: string): Promise<Phase5BPaths> {
     supersededDecisionsRoot: join(resolutionRoot, 'superseded'),
     mailboxFirstCompleted: join(resolutionRoot, 'phase5b-mailbox-first.completed.json'),
     mailboxFirstCompletedReport: join(resolutionRoot, 'phase5b-mailbox-first-completed-report.html'),
-    acceptedPhase5BPersonMap: join(resolutionRoot, 'accepted-person-map.json'),
+    acceptedPersonMap: join(resolutionRoot, 'accepted-person-map.json'),
   };
   await writeJson(paths.closeoutCompleted, {
     decisionCount: 28,
@@ -289,15 +291,15 @@ async function fixture(root: string): Promise<Phase5BPaths> {
   return paths;
 }
 
-async function buildAll(paths: Phase5BPaths): Promise<void> {
-  assert.equal((await validatePhase5BEntryGate(paths)).passed, true);
+async function buildAll(paths: PersonResolutionPaths): Promise<void> {
+  assert.equal((await validatePersonResolutionEntry(paths)).passed, true);
   await buildMailboxEntityIndex({ paths });
   await buildPersonResolutionCandidates({ paths });
   await reconcilePersonResolution({ paths });
   await generatePersonResolutionReviewReport({ paths });
   await buildCorrespondentAtlasPreview({ paths });
   await generateCorrespondentAtlasPreviewReport({ paths });
-  await completeMailboxFirstPhase5CGate({ paths, now: new Date('2026-07-24T12:15:00Z') });
+  await completeMailboxAnalysisReadiness({ paths, now: new Date('2026-07-24T12:15:00Z') });
 }
 
 void test('mailbox entities align exact addresses without claiming people or converting name-only rows', async (context) => {
@@ -563,7 +565,7 @@ void test('Phase 5B private packet is capped, hashed, allowlisted, and excludes 
 });
 
 void test('default Phase 5B paths contain no source-archive or attachment-binary access path', () => {
-  const serialized = JSON.stringify(defaultPhase5BPaths());
+  const serialized = JSON.stringify(defaultPersonResolutionPaths());
   assert.doesNotMatch(serialized, /\.(?:olm|mbox|pst|ost|ics|vcf|vcard|bin)\b/iu);
   assert.doesNotMatch(serialized, /attachments?\.ndjson|physical-attachment|message-content/iu);
 });

@@ -54,6 +54,8 @@
 - Keep the correspondent atlas preview mailbox-level and source-separated. Do not infer friendship, closeness, motives, relationship endings, current contactability, or psychological meaning.
 - Phase 5C.0 inventories only existing ignored derived inputs, records schema paths and aggregates without row values, and defines deterministic metrics without calculating human-question results. Keep its run state separate under `working/deep-context/human-questions/`; never add Phase 5C stages to the Phase 5A/5B run state or weaken the Phase 5B decision binding.
 - In Phase 5C, exact mailboxes remain the default identity unit, existing explicit private person maps remain authoritative, and unresolved fragmentation signals can add limitations only. Source archives, attachment binaries, excerpts, evidence cards, correspondent rankings, outreach, and final human-question reports remain outside the Phase 5C.0 contract pass.
+- Organize enduring tracked identity and mailbox-analysis code by semantic responsibility, not historical phase. Historical names belong only at artifact, serialized-stage, compatibility-command, or historical-document boundaries.
+- Future mailbox-analysis run state and review packets must store repository-relative paths. The mailbox-analysis contract packet remains an explicit nine-entry allowlist with a fixed 2 MiB cap and must exclude the original absolute-path historical run state.
 - Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
 - Demonstrate parsing claims against the real archive.
 - Do not commit unless explicitly asked.

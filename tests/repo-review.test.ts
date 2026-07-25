@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -20,6 +20,7 @@ void test('repository review excludes private analysis review packets', () => {
   assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-deep-extraction-quality-fixture.zip'));
   assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-deep-context-integrity-fixture.zip'));
   assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-phase5b-person-resolution-fixture.zip'));
+  assert.throws(() => assertSafeReviewPath('working/review-packets/mail-analysis-private-mailbox-analysis-contract-fixture.zip'));
   assert.throws(() => assertSafeReviewPath('working/deep-context/person-resolution/candidate-inflation-audit.json'));
   assert.throws(() => assertSafeReviewPath('working/deep-context/person-resolution/display-name-alias-signals.json'));
   assert.throws(() => assertSafeReviewPath('working/deep-context/person-resolution/display-name-alias-signals-report.html'));
@@ -32,15 +33,20 @@ void test('repository review excludes private analysis review packets', () => {
   assert.throws(() => assertSafeReviewPath('working/deep-context/human-questions/phase5c-input-contract-report.html'));
   assert.throws(() => assertSafeReviewPath('working/deep-context/human-questions/phase5c-input-contract.completed.json'));
   assert.throws(() => assertSafeReviewPath('working/deep-context/human-questions/phase5c-run-state.json'));
+  assert.throws(() => assertSafeReviewPath('working/deep-context/human-questions/diagnostic-privacy-review.json'));
+  assert.throws(() => assertSafeReviewPath('working/deep-context/human-questions/mailbox-analysis-run-state-summary.json'));
 });
 
-void test('tracked Phase 5C contract implementation is repository-review safe', () => {
+void test('tracked semantic mailbox-analysis implementation is repository-review safe', () => {
   for (const path of [
-    'src/model/phase5c-mailbox-first.ts',
-    'src/lib/phase5c-mailbox-first.ts',
-    'src/cli/phase5c-mailbox-first.ts',
-    'tests/phase5c-mailbox-first.test.ts',
-    'docs/phase5c-mailbox-first-input-contract.md',
+    'src/identity/model.ts',
+    'src/identity/mailbox-index.ts',
+    'src/analysis/contract/model.ts',
+    'src/analysis/contract/run-state.ts',
+    'src/cli/mailbox-analysis-contract.ts',
+    'tests/mailbox-analysis-contract.test.ts',
+    'docs/architecture/domain-language.md',
+    'docs/architecture/module-map.md',
   ]) assert.doesNotThrow(() => assertSafeReviewPath(path), path);
 });
 
@@ -50,6 +56,12 @@ void test('selection is unique, sorted, and limited to regular files', async (co
   await writeFile(join(directory, 'b.txt'), 'b');
   await writeFile(join(directory, 'a.txt'), 'a');
   assert.deepEqual(await validateReviewFiles(directory, ['b.txt', 'a.txt', 'b.txt']), ['a.txt', 'b.txt']);
+});
+
+void test('repository review script excludes tracked deletions from a dirty refactor', async () => {
+  const source = await readFile('scripts/zip-repo-review.ts', 'utf8');
+  assert.match(source, /git', \['ls-files', '--deleted', '-z'/u);
+  assert.match(source, /!deletedPaths\.has\(path\)/u);
 });
 
 void test('local untracked phase review notes are excluded from source-review selection', () => {

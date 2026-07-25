@@ -1,5 +1,5 @@
-export type Phase5CQuestionStatus = 'ready' | 'partial' | 'blocked';
-export type Phase5CSourceScope =
+export type QuestionReadiness = 'ready' | 'partial' | 'blocked';
+export type AnalysisSourceScope =
   | 'gmail'
   | 'outlook'
   | 'cross-source-exact-mailbox'
@@ -7,9 +7,16 @@ export type Phase5CSourceScope =
   | 'phase5b'
   | 'private-configuration'
   | 'documentation';
-export type Phase5CContainerType = 'json' | 'ndjson' | 'gzip-ndjson' | 'markdown';
+export type InputContainer = 'json' | 'ndjson' | 'gzip-ndjson' | 'markdown';
+export type AlignmentMethod = 'exact-mailbox' | 'explicit-person-map';
+export type AlignmentPolicy = {
+  allowedMethods: readonly AlignmentMethod[];
+  candidateMerges: 'forbidden';
+  aliasSignalMerges: 'forbidden';
+  sourceAggregation: 'separate';
+};
 
-export type Phase5CNonprivateCounts = {
+export type AnalysisBaselineCounts = {
   mailboxEntities: number;
   gmailOnlyMailboxEntities: number;
   outlookOnlyMailboxEntities: number;
@@ -23,18 +30,18 @@ export type Phase5CNonprivateCounts = {
   aliasSignalGroups: number;
 };
 
-export type Phase5CInputDefinition = {
+export type AnalysisInputDefinition = {
   contractId: string;
   path: string;
   required: boolean;
-  containerType: Phase5CContainerType;
-  sourceScope: Phase5CSourceScope;
+  containerType: InputContainer;
+  sourceScope: AnalysisSourceScope;
   requiredFieldPaths: string[];
   privateContentClassification: string;
   jsonRowCountFieldPath?: string;
 };
 
-export type Phase5CInputInventoryRow = {
+export type InputInventoryEntry = {
   contractId: string;
   path: string;
   exists: boolean;
@@ -42,9 +49,9 @@ export type Phase5CInputInventoryRow = {
   symbolicLink: boolean;
   byteSize: number | null;
   sha256: string | null;
-  compressionContainerType: Phase5CContainerType;
+  compressionContainerType: InputContainer;
   rowCount: number | null;
-  sourceScope: Phase5CSourceScope;
+  sourceScope: AnalysisSourceScope;
   schemaFieldPathsObserved: string[];
   requiredFieldPathsPresent: string[];
   requiredFieldPathsAbsent: string[];
@@ -54,26 +61,36 @@ export type Phase5CInputInventoryRow = {
   suitabilityReasonCodes: string[];
 };
 
-export type Phase5CQuestionFeasibility = {
+export type QuestionReadinessAssessment = {
   questionId: number;
   title: string;
-  status: Phase5CQuestionStatus;
+  status: QuestionReadiness;
   requiredContractIds: string[];
-  availableContractIds: string[];
-  missingContractIds: string[];
-  deterministicCalculationAvailable: boolean;
-  boundedAuthoredTextAvailable: boolean;
-  reliableThreadEvidenceAvailable: boolean;
-  folderOrLabelEvidenceAvailable: boolean;
-  exactMailboxSourceAlignmentAvailable: boolean;
-  explicitMapAvailable: boolean;
-  serviceOrOrganizationRiskEvidenceAvailable: boolean;
-  fragmentationWarningAvailable: boolean;
+  optionalEnrichmentContractIds: string[];
+  availableRequiredContractIds: string[];
+  missingRequiredContractIds: string[];
+  availableOptionalContractIds: string[];
+  unavailableOptionalContractIds: string[];
+  unavailableSubdimensions: string[];
+  capabilities: {
+    deterministicCalculation: 'available' | 'unavailable';
+    boundedAuthoredText: 'available' | 'unavailable';
+    threadEvidence: {
+      availability: 'available' | 'unavailable';
+      canonicality: 'canonical' | 'noncanonical' | 'not-applicable';
+      permittedUse: 'canonical-sequence' | 'bounded-secondary' | 'none';
+    };
+    folderOrLabelEvidence: 'available' | 'unavailable';
+    exactMailboxSourceAlignment: 'available' | 'unavailable';
+    explicitPersonMap: 'available' | 'unavailable';
+    serviceOrOrganizationRiskEvidence: 'available' | 'unavailable';
+    fragmentationWarning: 'available' | 'unavailable';
+  };
   reasonCodes: string[];
   technicalNote: string;
 };
 
-export type Phase5CMetricSpecification = {
+export type MailboxMetricSpecification = {
   version: 1;
   identityUnits: {
     exactMailbox: string;
@@ -125,7 +142,7 @@ export type Phase5CMetricSpecification = {
   };
   question5: {
     calendarYears: [2016, 2017, 2018, 2019];
-    sourceRowsRemainSeparate: true;
+    sourceAggregation: 'separate';
     humanLookingClassifierInvented: false;
     separatelyReportedDimensions: string[];
     humanRiskFilteredSubmetricsRequireExistingDeterministicModelWithProvenance: true;
@@ -142,13 +159,12 @@ export type Phase5CMetricSpecification = {
     completeCorrespondenceHistoryAllowed: false;
     activeHtmlAllowed: false;
   };
-  sourceBoundariesRemainSeparate: true;
-  combinedRowsAllowedOnlyForExactMailboxOrExistingExplicitMap: true;
-  realResultsCalculated: false;
+  alignmentPolicy: AlignmentPolicy;
+  resultScope: 'contract-only';
 };
 
-export type Phase5CStageStatus = 'running' | 'complete' | 'failed';
-export type Phase5CStageRecord = {
+export type AnalysisStageStatus = 'running' | 'complete' | 'failed';
+export type AnalysisStageRecord = {
   stageId: 'phase5c-entry-gate' | 'phase5c-input-contract';
   implementationVersion: string;
   implementationFingerprint: string;
@@ -159,12 +175,12 @@ export type Phase5CStageRecord = {
   startedAt: string;
   completedAt?: string;
   aggregateRecordCounts: Record<string, number>;
-  status: Phase5CStageStatus;
+  status: AnalysisStageStatus;
   reasonCodes: string[];
 };
-export type Phase5CRunState = {
+export type MailboxAnalysisRunState = {
   version: 1;
-  stateScope: 'phase5c-only';
-  phase5BRunStatePathIncluded: false;
-  stages: Partial<Record<Phase5CStageRecord['stageId'], Phase5CStageRecord>>;
+  stateScope: 'mailbox-analysis';
+  historicalGlobalRunStateIncluded: false;
+  stages: Partial<Record<AnalysisStageRecord['stageId'], AnalysisStageRecord>>;
 };

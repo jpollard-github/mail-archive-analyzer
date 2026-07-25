@@ -6,30 +6,45 @@ import { runDeepContextStage } from '../lib/deep-context-run-state.js';
 import { exportPrivateAnalysisReview } from '../lib/private-analysis-review.js';
 import {
   applyConfirmedSelfIdentityDelta,
-  buildCorrespondentAtlasPreview,
-  buildMailboxEntityIndex,
-  buildPersonResolutionCandidates,
-  completeMailboxFirstPhase5CGate,
-  defaultPhase5BPaths,
-  generateDisplayNameAliasSignalsReport,
-  generateCorrespondentAtlasPreviewReport,
-  generatePersonResolutionReviewReport,
+  validatePersonResolutionEntry,
+} from '../identity/self-identities.js';
+import { buildMailboxEntityIndex } from '../identity/mailbox-index.js';
+import { buildPersonResolutionCandidates } from '../identity/person-candidates.js';
+import { reconcilePersonResolution } from '../identity/reconciliation.js';
+import {
   preparePersonResolutionDecisions,
-  reconcilePersonResolution,
-  sha256File,
   supersedeUntouchedPersonResolutionDecisions,
   validatePersonResolutionDecisionBindings,
-  validatePhase5BEntryGate,
-} from '../lib/phase5b-person-resolution.js';
+} from '../identity/decisions.js';
+import {
+  defaultPersonResolutionPaths,
+  sha256File,
+} from '../identity/paths.js';
+import { buildCorrespondentAtlasPreview } from '../analysis/correspondent-atlas.js';
+import { completeMailboxAnalysisReadiness } from '../analysis/mailbox-readiness.js';
+import { generateDisplayNameAliasSignalsReport } from '../reporting/alias-signal-report.js';
+import { generateCorrespondentAtlasPreviewReport } from '../reporting/correspondent-atlas-report.js';
+import { generatePersonResolutionReviewReport } from '../reporting/person-resolution-report.js';
 
 const command = process.argv[2];
 const arguments_ = process.argv.slice(3);
 const force = arguments_.includes('--force');
-const paths = defaultPhase5BPaths();
+const paths = defaultPersonResolutionPaths();
 const implementationPaths = [
-  resolve('src/lib/phase5b-person-resolution.ts'),
-  resolve('src/model/phase5b-person-resolution.ts'),
-  resolve('src/cli/phase5b-person-resolution.ts'),
+  resolve('src/identity/model.ts'),
+  resolve('src/identity/paths.ts'),
+  resolve('src/identity/self-identities.ts'),
+  resolve('src/identity/mailbox-index.ts'),
+  resolve('src/identity/alias-signals.ts'),
+  resolve('src/identity/person-candidates.ts'),
+  resolve('src/identity/reconciliation.ts'),
+  resolve('src/identity/decisions.ts'),
+  resolve('src/analysis/correspondent-atlas.ts'),
+  resolve('src/analysis/mailbox-readiness.ts'),
+  resolve('src/reporting/person-resolution-report.ts'),
+  resolve('src/reporting/alias-signal-report.ts'),
+  resolve('src/reporting/correspondent-atlas-report.ts'),
+  resolve('src/cli/person-resolution.ts'),
 ];
 const confirmedAddresses: string[] = [];
 for (let index = 0; index < arguments_.length; index += 1) {
@@ -48,7 +63,7 @@ const safeStageResult = (result: Awaited<ReturnType<typeof runDeepContextStage>>
 });
 
 if (command === 'entry-gate') {
-  const result = await validatePhase5BEntryGate(paths);
+  const result = await validatePersonResolutionEntry(paths);
   console.log(JSON.stringify({ status: result.passed ? 'passed' : 'blocked', ...result }));
   if (!result.passed) process.exitCode = 1;
 } else if (command === 'self-identities') {
@@ -274,7 +289,7 @@ if (command === 'entry-gate') {
     outputPaths: [paths.mailboxFirstCompleted, paths.mailboxFirstCompletedReport],
     force,
     execute: async () => {
-      const completion = await completeMailboxFirstPhase5CGate({ paths });
+      const completion = await completeMailboxAnalysisReadiness({ paths });
       return {
         aggregateRecordCounts: {
           correctedCandidates: Number(completion.correctedCandidateCount),
@@ -322,5 +337,5 @@ if (command === 'entry-gate') {
     pendingDecisionCount: decision.pendingCount,
   }));
 } else {
-  throw new Error('Usage: phase5b-person-resolution.ts <entry-gate|self-identities|mailbox-entities|person-candidates|reconcile|report|atlas|prepare-decisions|mailbox-first|packet>');
+  throw new Error('Usage: person-resolution.ts <entry-gate|self-identities|mailbox-entities|person-candidates|reconcile|report|atlas|prepare-decisions|mailbox-first|packet>');
 }

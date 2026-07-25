@@ -116,10 +116,21 @@ const PHASE5B_PERSON_RESOLUTION_FILES = new Set([
   'deep-context/correspondent-atlas-preview.json',
   'deep-context/correspondent-atlas-preview-report.html',
 ]);
+const MAILBOX_ANALYSIS_CONTRACT_FILES = new Set([
+  'deep-context/human-questions/phase5c-entry-gate.json',
+  'deep-context/human-questions/phase5c-input-contract.json',
+  'deep-context/human-questions/phase5c-metric-spec.json',
+  'deep-context/human-questions/phase5c-input-contract-report.html',
+  'deep-context/human-questions/phase5c-input-contract.completed.json',
+  'deep-context/human-questions/diagnostic-privacy-review.json',
+]);
+const MAILBOX_ANALYSIS_RUN_STATE_SUMMARY =
+  'deep-context/human-questions/mailbox-analysis-run-state-summary.json';
+const MAILBOX_ANALYSIS_CONTRACT_MAX_BYTES = 2 * 1024 * 1024;
 const FORBIDDEN_EXTENSIONS = new Set(['.olm', '.mbox', '.ics', '.vcf', '.vcard', '.pst', '.ost', '.bin', '.jpg', '.jpeg', '.png', '.gif', '.pdf', '.doc', '.docx']);
 
 export function assertPrivatePacketAllowlisted(path: string, profile = 'phase4'): void {
-  if (!new Set(['phase4', 'deep-extraction-quality', 'deep-context-integrity', 'deep-context-integrity-closeout', 'phase5b-person-resolution']).has(profile)) throw new Error(`Unknown private review profile: ${profile}`);
+  if (!new Set(['phase4', 'deep-extraction-quality', 'deep-context-integrity', 'deep-context-integrity-closeout', 'phase5b-person-resolution', 'mailbox-analysis-contract']).has(profile)) throw new Error(`Unknown private review profile: ${profile}`);
   if (!path || isAbsolute(path) || path.includes('\\') || path.split('/').some((part) => !part || part === '..')) throw new Error(`Private packet path is unsafe: ${path}`);
   if (path.toLocaleLowerCase('en-US').includes('private-data/') || FORBIDDEN_EXTENSIONS.has(extname(path).toLocaleLowerCase('en-US'))) throw new Error(`Private packet path is forbidden: ${path}`);
   const allowed = profile === 'phase4'
@@ -130,7 +141,10 @@ export function assertPrivatePacketAllowlisted(path: string, profile = 'phase4')
         ? DEEP_CONTEXT_INTEGRITY_FILES.has(path)
         : profile === 'deep-context-integrity-closeout'
           ? DEEP_CONTEXT_INTEGRITY_CLOSEOUT_FILES.has(path)
-          : PHASE5B_PERSON_RESOLUTION_FILES.has(path);
+          : profile === 'phase5b-person-resolution'
+            ? PHASE5B_PERSON_RESOLUTION_FILES.has(path)
+            : MAILBOX_ANALYSIS_CONTRACT_FILES.has(path)
+              || path === MAILBOX_ANALYSIS_RUN_STATE_SUMMARY;
   if (!allowed) throw new Error(`Private packet path is outside the profile allowlist: ${path}`);
 }
 
@@ -144,8 +158,139 @@ function assertBounded(value: unknown, name: string): void {
   if ('privateLookup' in row) throw new Error(`${name} contains a full private lookup.`); if (!row.selectionRules || !row.rowCountsBySection || !row.truncatedSections) throw new Error(`${name} lacks bounded selection metadata.`);
 }
 
+type HistoricalAnalysisStage = {
+  stageId?: unknown;
+  status?: unknown;
+  outputPaths?: unknown;
+  outputSizes?: unknown;
+  outputDigests?: unknown;
+  aggregateRecordCounts?: unknown;
+};
+
+const stringValue = (value: unknown, fallback: string): string =>
+  typeof value === 'string' ? value : fallback;
+
+function normalizeWorkingPath(path: string, repositoryRoot: string): string {
+  if (!isAbsolute(path)) {
+    if (path.includes('\\') || path.split('/').some((part) => part === '..')) {
+      throw new Error('Historical run-state contains an unsafe relative output path.');
+    }
+    return path.startsWith('working/') ? path : `working/${path}`;
+  }
+  const normalized = relative(repositoryRoot, path);
+  if (
+    normalized === '..'
+    || normalized.startsWith(`..${sep}`)
+    || isAbsolute(normalized)
+    || !normalized.startsWith(`working${sep}`)
+  ) throw new Error('Historical run-state output escapes the repository working directory.');
+  return normalized.split(sep).join('/');
+}
+
+async function writeMailboxAnalysisRunStateSummary(
+  workingRoot: string,
+  destination: string,
+): Promise<void> {
+  const repositoryRoot = dirname(workingRoot);
+  const sourcePath = join(
+    workingRoot,
+    'deep-context/human-questions/phase5c-run-state.json',
+  );
+  const metadata = await lstat(sourcePath);
+  if (!metadata.isFile() || metadata.isSymbolicLink()) {
+    throw new Error('Historical mailbox-analysis run state must be a regular file.');
+  }
+  const historical = JSON.parse(await readFile(sourcePath, 'utf8')) as {
+    stages?: Record<string, HistoricalAnalysisStage>;
+  };
+  const stages = Object.entries(historical.stages ?? {})
+    .sort(([left], [right]) => left.localeCompare(right, 'en-US'))
+    .map(([stageKey, stage]) => {
+      const outputPaths = Array.isArray(stage.outputPaths)
+        ? stage.outputPaths.map((path) => normalizeWorkingPath(String(path), repositoryRoot))
+        : [];
+      const sizes = stage.outputSizes as Record<string, unknown> | undefined;
+      const digests = stage.outputDigests as Record<string, unknown> | undefined;
+      return {
+        stageId: stringValue(stage.stageId, stageKey),
+        status: stringValue(stage.status, 'unknown'),
+        aggregateRecordCounts: stage.aggregateRecordCounts ?? {},
+        outputs: outputPaths.map((path, index) => {
+          const historicalPath = (stage.outputPaths as unknown[])[index];
+          const historicalKey = stringValue(historicalPath, '');
+          return {
+            path,
+            sizeBytes: Number(sizes?.[historicalKey] ?? 0),
+            sha256: stringValue(digests?.[historicalKey], ''),
+          };
+        }),
+      };
+    });
+  const summary = {
+    version: 1,
+    sourceArtifact: 'working/deep-context/human-questions/phase5c-run-state.json',
+    pathRepresentation: 'repository-relative',
+    originalRunStateIncluded: false,
+    stages,
+  };
+  await mkdir(dirname(destination), { recursive: true, mode: 0o700 });
+  await writeFile(destination, `${JSON.stringify(summary, null, 2)}\n`, { mode: 0o600 });
+}
+
+function collectKnownPrivateTokens(value: unknown, tokens: Set<string>): void {
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLocaleLowerCase('en-US');
+    if (normalized.includes('@') || normalized.length >= 6) tokens.add(normalized);
+  } else if (Array.isArray(value)) {
+    for (const item of value) collectKnownPrivateTokens(item, tokens);
+  } else if (value !== null && typeof value === 'object') {
+    for (const item of Object.values(value as Record<string, unknown>)) {
+      collectKnownPrivateTokens(item, tokens);
+    }
+  }
+}
+
+async function knownPrivateTokens(repositoryRoot: string): Promise<Set<string>> {
+  const tokens = new Set<string>();
+  const path = join(repositoryRoot, 'private-data/mail-identities.json');
+  try {
+    const metadata = await lstat(path);
+    if (!metadata.isFile() || metadata.isSymbolicLink()) return tokens;
+    collectKnownPrivateTokens(JSON.parse(await readFile(path, 'utf8')), tokens);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  return tokens;
+}
+
+async function assertContractPacketTextSafe(
+  staging: string,
+  archiveEntries: string[],
+  repositoryRoot: string,
+): Promise<void> {
+  const tokens = await knownPrivateTokens(repositoryRoot);
+  for (const path of archiveEntries) {
+    if (path === 'manifest.json') continue;
+    const text = await readFile(join(staging, path), 'utf8');
+    if (
+      /(?:^|["'\s])\/(?:Users|home)\//u.test(text)
+      || /[A-Za-z]:\\(?:Users|Documents and Settings)\\/u.test(text)
+    ) throw new Error('Mailbox-analysis contract packet contains an absolute user path.');
+    if (/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/iu.test(text)) {
+      throw new Error('Mailbox-analysis contract packet contains an email-address pattern.');
+    }
+    const normalized = text.toLocaleLowerCase('en-US');
+    if ([...tokens].some((token) => normalized.includes(token))) {
+      throw new Error('Mailbox-analysis contract packet contains a known private token.');
+    }
+  }
+}
+
 export async function exportPrivateAnalysisReview(options: { workingRoot?: string; outputDirectory?: string; profile?: string; now?: Date; maxBytes?: number; allowOversize?: boolean } = {}): Promise<{ packetPath: string; archiveEntryCount: number; hashedPayloadEntryCount: number; sizeBytes: number }> {
-  const workingRoot = resolve(options.workingRoot ?? 'working'); const outputDirectory = resolve(options.outputDirectory ?? join(workingRoot, 'review-packets')); const profile = options.profile ?? 'phase4'; const now = options.now ?? new Date(); const maxBytes = options.maxBytes ?? (profile === 'deep-extraction-quality' || profile === 'deep-context-integrity' || profile === 'deep-context-integrity-closeout' || profile === 'phase5b-person-resolution' ? 25 * 1024 * 1024 : 15 * 1024 * 1024);
+  const workingRoot = resolve(options.workingRoot ?? 'working'); const outputDirectory = resolve(options.outputDirectory ?? join(workingRoot, 'review-packets')); const profile = options.profile ?? 'phase4'; const now = options.now ?? new Date(); const maxBytes = profile === 'mailbox-analysis-contract' ? MAILBOX_ANALYSIS_CONTRACT_MAX_BYTES : options.maxBytes ?? (profile === 'deep-extraction-quality' || profile === 'deep-context-integrity' || profile === 'deep-context-integrity-closeout' || profile === 'phase5b-person-resolution' ? 25 * 1024 * 1024 : 15 * 1024 * 1024);
+  if (profile === 'mailbox-analysis-contract' && options.allowOversize === true) {
+    throw new Error('The mailbox-analysis contract packet has no oversize override.');
+  }
   let selected: string[];
   if (profile === 'phase4') {
     const earlyDirectory = join(workingRoot, 'early-insights'); const earlyNames = (await readdir(earlyDirectory)).filter((name) => /^0\d-[a-z0-9-]+\.md$/u.test(name)).sort(); if (JSON.stringify(earlyNames) !== JSON.stringify([...EARLY_NAMES].sort())) throw new Error('Private packet requires exactly the eight expected early-insight files.');
@@ -185,6 +330,8 @@ export async function exportPrivateAnalysisReview(options: { workingRoot?: strin
     if (audit.passed !== true || audit.afterStateCorroboratingOnlyCandidateCount !== 0) throw new Error('Phase 5B candidate-inflation audit did not pass.');
     const completion = JSON.parse(await readFile(join(workingRoot, 'deep-context/person-resolution/phase5b-mailbox-first.completed.json'), 'utf8')) as Record<string, unknown>;
     if (completion.mailboxFirstPhase5CReady !== true || completion.personResolvedPhase5CReady !== false || completion.phase5CStartedAutomatically !== false) throw new Error('Phase 5B mailbox-first completion boundary is invalid.');
+  } else if (profile === 'mailbox-analysis-contract') {
+    selected = [...MAILBOX_ANALYSIS_CONTRACT_FILES].sort();
   } else {
     throw new Error(`Unknown private review profile: ${profile}`);
   }
@@ -193,11 +340,28 @@ export async function exportPrivateAnalysisReview(options: { workingRoot?: strin
   const archiveName = `mail-analysis-private-${profile}-${timestampName(now)}.zip`; const packetPath = join(outputDirectory, archiveName);
   try {
     const entries = []; for (const sourceRelativePath of selected) { const source = join(workingRoot, sourceRelativePath); const destination = join(staging, sourceRelativePath); await mkdir(dirname(destination), { recursive: true, mode: 0o700 }); await copyFile(source, destination); await chmod(destination, 0o600); const metadata = await stat(destination); entries.push({ packetPath: sourceRelativePath, sourceRelativePath: `working/${sourceRelativePath}`, privacyClassification: 'private-real-mail-metadata', containsRealPrivateData: true, safeToSharePublicly: false, sizeBytes: metadata.size, sha256: await sha256(destination) }); }
+    if (profile === 'mailbox-analysis-contract') {
+      const summaryPath = join(staging, MAILBOX_ANALYSIS_RUN_STATE_SUMMARY);
+      await writeMailboxAnalysisRunStateSummary(workingRoot, summaryPath);
+      const summaryMetadata = await stat(summaryPath);
+      entries.push({
+        packetPath: MAILBOX_ANALYSIS_RUN_STATE_SUMMARY,
+        sourceRelativePath: `generated/${MAILBOX_ANALYSIS_RUN_STATE_SUMMARY}`,
+        privacyClassification: 'private-derived-run-state-metadata',
+        containsRealPrivateData: false,
+        safeToSharePublicly: false,
+        sizeBytes: summaryMetadata.size,
+        sha256: await sha256(summaryPath),
+      });
+    }
     const notice = '# NOT SANITIZED — PRIVATE MAIL ANALYSIS\n\nThis packet contains bounded derived private analysis. It is not safe to share publicly. Source archives, full directed indexes, complete private lookup tables, full message bodies, full Calendar and Contacts streams, and binary attachments are excluded.\n'; await writeFile(join(staging, 'NOT-SANITIZED.md'), notice, { mode: 0o600 }); const noticeMetadata = await stat(join(staging, 'NOT-SANITIZED.md')); entries.push({ packetPath: 'NOT-SANITIZED.md', sourceRelativePath: 'generated/NOT-SANITIZED.md', privacyClassification: 'private-warning', containsRealPrivateData: true, safeToSharePublicly: false, sizeBytes: noticeMetadata.size, sha256: await sha256(join(staging, 'NOT-SANITIZED.md')) });
     const qualityStorage = profile === 'deep-extraction-quality' || profile === 'deep-context-integrity' || profile === 'deep-context-integrity-closeout' ? JSON.parse(await readFile(join(workingRoot, 'deep-context/deep-extraction-storage-manifest.json'), 'utf8')) as Record<string, unknown> : undefined;
-    const uncompressedPayloadBytes = entries.reduce((sum, entry) => sum + entry.sizeBytes, 0); const archiveEntries = [...selected, 'NOT-SANITIZED.md', 'manifest.json'].sort(); const manifest = { generatedAt: now.toISOString(), profile, archiveEntryCount: archiveEntries.length, hashedPayloadEntryCount: entries.length, manifestSelfHashIncluded: false, uncompressedPayloadBytes, archiveBytes: 0, archiveBytesSelfReference: 'The manifest is stored without compression; archiveBytes is iterated to an exact fixed point and the manifest itself is intentionally not hashed.', containsRealPrivateData: true, safeToSharePublicly: false, sourceArchivesIncluded: false, fullDirectedIndexesIncluded: false, containsAllMailboxIdentities: false, containsFullPrivateLookup: false, containsAllMessages: false, containsFullBodies: false, containsAttachmentBytes: false, containsFullContacts: false, containsFullCalendar: false, ...(qualityStorage === undefined ? {} : { rowAndExcerptCaps: qualityStorage.rowAndExcerptCaps, selectionRules: qualityStorage.selectionRules, truncationIndicators: qualityStorage.truncationIndicators, sourceCounts: qualityStorage.sourceCounts, archiveAndPayloadByteCounts: qualityStorage.archiveAndPayloadByteCounts }), files: entries };
+    const uncompressedPayloadBytes = entries.reduce((sum, entry) => sum + entry.sizeBytes, 0); const archiveEntries = [...selected, ...(profile === 'mailbox-analysis-contract' ? [MAILBOX_ANALYSIS_RUN_STATE_SUMMARY] : []), 'NOT-SANITIZED.md', 'manifest.json'].sort(); const manifest = { generatedAt: now.toISOString(), profile, archiveEntryCount: archiveEntries.length, hashedPayloadEntryCount: entries.length, manifestSelfHashIncluded: false, uncompressedPayloadBytes, archiveBytes: 0, archiveBytesSelfReference: 'The manifest is stored without compression; archiveBytes is iterated to an exact fixed point and the manifest itself is intentionally not hashed.', containsRealPrivateData: true, safeToSharePublicly: false, sourceArchivesIncluded: false, fullDirectedIndexesIncluded: false, messageContentStreamsIncluded: false, containsAllMailboxIdentities: false, containsFullPrivateLookup: false, containsAllMessages: false, containsFullBodies: false, containsExcerpts: false, containsEvidenceCards: false, containsPersonDecisionContents: false, containsPrivateSelfConfiguration: false, containsAttachmentBytes: false, containsFullContacts: false, containsFullCalendar: false, ...(qualityStorage === undefined ? {} : { rowAndExcerptCaps: qualityStorage.rowAndExcerptCaps, selectionRules: qualityStorage.selectionRules, truncationIndicators: qualityStorage.truncationIndicators, sourceCounts: qualityStorage.sourceCounts, archiveAndPayloadByteCounts: qualityStorage.archiveAndPayloadByteCounts }), files: entries };
+    if (profile === 'mailbox-analysis-contract') {
+      await assertContractPacketTextSafe(staging, archiveEntries, dirname(workingRoot));
+    }
     let converged = false; for (let attempt = 0; attempt < 8; attempt += 1) { await writeFile(join(staging, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 }); await rm(packetPath, { force: true }); run('zip', ['-q', packetPath, '--', ...archiveEntries.filter((entry) => entry !== 'manifest.json')], staging); run('zip', ['-0', '-q', packetPath, '--', 'manifest.json'], staging); const current = (await stat(packetPath)).size; if (current === manifest.archiveBytes) { converged = true; break; } manifest.archiveBytes = current; } if (!converged) throw new Error('Private packet archiveBytes did not converge.');
-    const listing = run('unzip', ['-Z1', packetPath], staging).split('\n').filter(Boolean).sort(); if (JSON.stringify(listing) !== JSON.stringify(archiveEntries)) throw new Error('Private packet ZIP listing differs from the allowlist.'); const metadata = await stat(packetPath); const archivedManifest = JSON.parse(run('unzip', ['-p', packetPath, 'manifest.json'], staging)) as typeof manifest; if (archivedManifest.archiveBytes !== metadata.size) throw new Error('Manifest archiveBytes does not match the final archive.'); if (metadata.size > maxBytes && !options.allowOversize) { await rm(packetPath, { force: true }); throw new Error(`Private packet is ${String(metadata.size)} bytes, above the ${String(maxBytes)} byte cap; pass the explicit oversize override to proceed.`); } await chmod(packetPath, 0o600); return { packetPath, archiveEntryCount: archiveEntries.length, hashedPayloadEntryCount: entries.length, sizeBytes: metadata.size };
+    const listing = run('unzip', ['-Z1', packetPath], staging).split('\n').filter(Boolean).sort(); if (JSON.stringify(listing) !== JSON.stringify(archiveEntries)) throw new Error('Private packet ZIP listing differs from the allowlist.'); const metadata = await stat(packetPath); const archivedManifest = JSON.parse(run('unzip', ['-p', packetPath, 'manifest.json'], staging)) as typeof manifest; if (archivedManifest.archiveBytes !== metadata.size) throw new Error('Manifest archiveBytes does not match the final archive.'); if (archivedManifest.archiveEntryCount !== archiveEntries.length || archivedManifest.hashedPayloadEntryCount !== entries.length) throw new Error('Private packet manifest counts do not match the archive.'); for (const entry of entries) { const archived = spawnSync('unzip', ['-p', packetPath, entry.packetPath], { cwd: staging, maxBuffer: 10 * 1024 * 1024 }); if (archived.status !== 0 || createHash('sha256').update(archived.stdout).digest('hex') !== entry.sha256) throw new Error('Private packet payload hash verification failed.'); } run('unzip', ['-tqq', packetPath], staging); if (metadata.size > maxBytes && !options.allowOversize) { await rm(packetPath, { force: true }); throw new Error(`Private packet is ${String(metadata.size)} bytes, above the ${String(maxBytes)} byte cap; pass the explicit oversize override to proceed.`); } await chmod(packetPath, 0o600); return { packetPath, archiveEntryCount: archiveEntries.length, hashedPayloadEntryCount: entries.length, sizeBytes: metadata.size };
   } finally { await rm(staging, { recursive: true, force: true }); }
 }
 

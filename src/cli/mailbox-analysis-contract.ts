@@ -1,28 +1,34 @@
 import { resolve } from 'node:path';
 import {
-  buildPhase5CInputContract,
-  defaultPhase5CPaths,
-  PHASE5C_EXPECTED_PHASE5B_HASHES,
-  phase5CStageInputs,
-  runPhase5CStage,
-  validatePhase5CEntryGate,
-  writePhase5CPrivateJson,
-} from '../lib/phase5c-mailbox-first.js';
+  buildMailboxAnalysisContract,
+  defaultMailboxAnalysisPaths,
+  MAILBOX_ANALYSIS_BASELINE_HASHES,
+  analysisStageInputs,
+  runAnalysisStage,
+  validateContractEntry,
+  writePrivateAnalysisJson,
+} from '../analysis/contract/index.js';
 
 const command = process.argv[2];
 const extraArguments = process.argv.slice(3);
 if (extraArguments.length > 0) {
-  throw new Error('Phase 5C.0 accepts no flags; --force is intentionally unsupported.');
+  throw new Error('The mailbox-analysis contract accepts no flags; --force is unsupported.');
 }
 
-const paths = defaultPhase5CPaths();
+const paths = defaultMailboxAnalysisPaths();
 const implementationPaths = [
-  resolve('src/model/phase5c-mailbox-first.ts'),
-  resolve('src/lib/phase5c-mailbox-first.ts'),
-  resolve('src/cli/phase5c-mailbox-first.ts'),
+  resolve('src/analysis/contract/model.ts'),
+  resolve('src/analysis/contract/baseline.ts'),
+  resolve('src/analysis/contract/input-inventory.ts'),
+  resolve('src/analysis/contract/question-readiness.ts'),
+  resolve('src/analysis/contract/mailbox-metrics.ts'),
+  resolve('src/analysis/contract/run-state.ts'),
+  resolve('src/analysis/contract/report.ts'),
+  resolve('src/analysis/contract/index.ts'),
+  resolve('src/cli/mailbox-analysis-contract.ts'),
 ];
 const safeResult = (
-  result: Awaited<ReturnType<typeof runPhase5CStage>>,
+  result: Awaited<ReturnType<typeof runAnalysisStage>>,
 ): Record<string, unknown> => ({
   stageId: result.stage.stageId,
   status: result.reused ? 'reused' : result.stage.status,
@@ -31,14 +37,15 @@ const safeResult = (
 });
 
 if (command === 'entry-gate') {
-  const phase5BHashInputs = Object.keys(PHASE5C_EXPECTED_PHASE5B_HASHES).map(
+  const phase5BHashInputs = Object.keys(MAILBOX_ANALYSIS_BASELINE_HASHES).map(
     (relativePath) => ({
       id: `phase5b-hash:${relativePath}`,
       path: resolve(paths.workingRoot, relativePath),
     }),
   );
-  const result = await runPhase5CStage({
+  const result = await runAnalysisStage({
     statePath: paths.runState,
+    repositoryRoot: paths.repositoryRoot,
     stageId: 'phase5c-entry-gate',
     implementationVersion: '1',
     implementationPaths,
@@ -58,8 +65,8 @@ if (command === 'entry-gate') {
     ],
     outputPaths: [paths.entryGate],
     execute: async () => {
-      const gate = await validatePhase5CEntryGate({ paths });
-      await writePhase5CPrivateJson(paths.entryGate, gate);
+      const gate = await validateContractEntry({ paths });
+      await writePrivateAnalysisJson(paths.entryGate, gate);
       if (!gate.passed) {
         throw new Error(`phase5c-entry-gate-blocked:${gate.reasonCodes.join(',')}`);
       }
@@ -75,9 +82,10 @@ if (command === 'entry-gate') {
   });
   console.log(JSON.stringify(safeResult(result)));
 } else if (command === 'input-contract') {
-  const inputs = await phase5CStageInputs(paths);
-  const result = await runPhase5CStage({
+  const inputs = await analysisStageInputs(paths);
+  const result = await runAnalysisStage({
     statePath: paths.runState,
+    repositoryRoot: paths.repositoryRoot,
     stageId: 'phase5c-input-contract',
     implementationVersion: '1',
     implementationPaths,
@@ -94,7 +102,7 @@ if (command === 'entry-gate') {
       paths.completed,
     ],
     execute: async () => {
-      const completion = await buildPhase5CInputContract({ paths });
+      const completion = await buildMailboxAnalysisContract({ paths });
       const ready = completion.readyQuestionIds as number[];
       const partial = completion.partialQuestionIds as number[];
       const blocked = completion.blockedQuestionIds as number[];
@@ -112,5 +120,5 @@ if (command === 'entry-gate') {
   });
   console.log(JSON.stringify(safeResult(result)));
 } else {
-  throw new Error('Usage: phase5c-mailbox-first.ts <entry-gate|input-contract>');
+  throw new Error('Usage: mailbox-analysis-contract.ts <entry-gate|input-contract>');
 }

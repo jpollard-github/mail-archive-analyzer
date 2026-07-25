@@ -11,8 +11,11 @@ function run(command: string, arguments_: string[], cwd: string): string {
 
 const repositoryRoot = process.cwd();
 const trackedOutput = run('git', ['ls-files', '--cached', '-z'], repositoryRoot);
+const deletedOutput = run('git', ['ls-files', '--deleted', '-z'], repositoryRoot);
 const untrackedOutput = run('git', ['ls-files', '--others', '--exclude-standard', '-z'], repositoryRoot);
-const trackedPaths = trackedOutput.split('\0').filter((path) => path.length > 0);
+const deletedPaths = new Set(deletedOutput.split('\0').filter((path) => path.length > 0));
+const trackedPaths = trackedOutput.split('\0')
+  .filter((path) => path.length > 0 && !deletedPaths.has(path));
 const untrackedPaths = untrackedOutput.split('\0')
   .filter((path) => path.length > 0 && !isLocalUntrackedReviewNote(path));
 const selectedPaths = [...trackedPaths, ...untrackedPaths];

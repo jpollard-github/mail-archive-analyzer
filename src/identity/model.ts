@@ -1,6 +1,6 @@
-import type { MessageDirection } from './correspondent-metadata.js';
+import type { MessageDirection } from '../model/correspondent-metadata.js';
 
-export type Phase5BSource = 'gmail' | 'outlook';
+export type MailSource = 'gmail' | 'outlook';
 export type MailboxSourcePresence = 'gmail-only' | 'outlook-only' | 'shared';
 export type PersonCandidateDisposition =
   | 'likely-same-person'
@@ -38,10 +38,10 @@ export type MailboxEntity = {
   sourcePresence: MailboxSourcePresence;
   firstObservedDate?: string;
   lastObservedDate?: string;
-  sources: Record<Phase5BSource, MailboxSourceEvidence>;
+  sources: Record<MailSource, MailboxSourceEvidence>;
   contactEvidence: {
     recordCount: number;
-    sourceRecordCounts: Record<Phase5BSource, number>;
+    sourceRecordCounts: Record<MailSource, number>;
     coMemberMailboxIds: string[];
     displayNameContexts: string[];
     organizationContextCount: number;
@@ -49,7 +49,7 @@ export type MailboxEntity = {
   calendarEvidence: {
     organizerCount: number;
     attendeeCount: number;
-    sourceCounts: Record<Phase5BSource, number>;
+    sourceCounts: Record<MailSource, number>;
   };
   signatureEvidence: {
     addressObservationCount: number;
@@ -96,7 +96,7 @@ export type PersonResolutionCandidate = {
   evidenceStrengthTier: PersonCandidateEvidenceTier;
   contradictions: string[];
   cautionFlags: string[];
-  sourceSpecificCounts: Record<Phase5BSource, {
+  sourceSpecificCounts: Record<MailSource, {
     memberMessageAppearances: [number, number];
   }>;
   timelineCompatibility: {

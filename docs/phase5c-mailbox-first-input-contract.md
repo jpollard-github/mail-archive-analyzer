@@ -4,7 +4,7 @@ Phase 5C.0 is a contract and readiness pass only. It binds the exact completed P
 
 ## Entry and privacy boundary
 
-`npm run phase5c:entry-gate` requires the exact current Phase 5B.1 completion field names and values, ten fixed artifact hashes, the expected nonprivate aggregate counts, and a current decision-template binding. Missing artifacts, changed hashes, changed counts, obsolete gate fields, or a stale decision binding fail closed. The command neither repairs nor regenerates prior phases.
+`npm run mailbox-analysis:contract:entry` requires the exact current Phase 5B.1 completion field names and values, ten fixed artifact hashes, the expected nonprivate aggregate counts, and a current decision-template binding. Missing artifacts, changed hashes, changed counts, obsolete gate fields, or a stale decision binding fail closed. The command neither repairs nor regenerates prior phases.
 
 Only existing ignored derived outputs under `working/` and the two explicit private identity-configuration paths may be inventoried. Source archives and attachment-binary paths are rejected. Inventory streams may be parsed for row counts and schema discovery, but the output retains only paths, file metadata, hashes, counts, field paths, source scope, classification, and reason codes. It never retains sample values.
 
@@ -41,8 +41,10 @@ Questions 6, 7, and 8 fail closed. Existing segmentation must exclude quoted and
 Run the two commands in order:
 
 ```text
-npm run phase5c:entry-gate
-npm run phase5c:input-contract
+npm run mailbox-analysis:contract:entry
+npm run mailbox-analysis:contract:generate
 ```
 
 The CLI supports only `entry-gate` and `input-contract`; `--force` is unsupported. Outputs are private, ignored, mode `0600`, and stored under `working/deep-context/human-questions/`. The separate `phase5c-run-state.json` contains only the two Phase 5C.0 stages. It never mutates the Phase 5A/5B run state or the create-once Phase 5B decision files.
+
+In the corrected future readiness model, the explicit person map is optional enrichment. Question 4 is ready at exact-mailbox level when folder/label inputs exist. Question 5 is partial only because deterministic generic-contact risk provenance is incomplete, not because the person map is absent. Optional mapped-person subdimensions remain explicitly unavailable. Thread capability separately records availability, noncanonical status, and bounded-secondary permitted use. The immutable completed artifacts retain their historical readiness shape.

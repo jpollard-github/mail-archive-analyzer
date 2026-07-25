@@ -257,6 +257,9 @@
 - [x] Add a separate atomic, private, stale-refusing Phase 5C run state without mutating the Phase 5A/5B run state
 - [x] Generate the ignored Phase 5C.0 contract JSON, metric JSON, HTML feasibility report, and completion artifact
 - [x] Keep human-question analysis, excerpts, evidence cards, final report/checklist, and private packet out of Phase 5C.0
+- [x] Refactor the tracked identity and mailbox-analysis foundation into semantic modules and commands
+- [x] Correct future readiness semantics for optional person-map enrichment and noncanonical thread evidence
+- [x] Add relative future run-state paths, a diagnostic privacy truth record, and the bounded mailbox-analysis contract review packet
 - [x] Add fictional tests for corroborating-only names, Contact candidates, supersession, empty queues, and readiness
 - [ ] Manually review every corrected independent candidate before any future accepted-map workflow
 
