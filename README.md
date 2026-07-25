@@ -1,107 +1,65 @@
 # Mail Archive Analyzer
 
-This is a local, experimental Node.js and TypeScript repository for inspecting an Outlook for Mac `.olm` archive. The initial source is a private 1.67 GB export. The current milestone inventories the archive container and turns the proven time-and-folder index into a private local activity report without extracting message content.
+Mail Archive Analyzer is a local TypeScript and standard-library Python toolkit for turning private Outlook OLM and Gmail Takeout exports into reproducible, source-separated metadata, identity evidence, and masked reports. Real archives and generated analysis stay on the local machine; the repository contains code, documentation, and synthetic tests only.
 
-This repository contains code and synthetic fixtures only. Personal archives, identity configuration, generated reports, and analysis outputs are excluded and remain local.
+## Current state
 
-## Status
+The extraction and evidence foundation is complete, semantic identity and mailbox-analysis modules are in place, and the mailbox-analysis input contract is complete. Exact-mailbox analysis is ready for the first deterministic questions. No cross-address person map has been accepted, the candidate queue contains zero rows, and 91 alias-signal groups remain limitations rather than decisions. Real human-question analysis has not started; Questions 1–3 are the intended first batch.
 
-Central-directory archive composition, counts-only folder enumeration, envelope metadata, correspondence archaeology, and the historical Phase 4.7–5C.0 foundation are implemented. Enduring tracked code is now organized into semantic identity, mailbox-analysis, contract, and reporting modules; see `docs/architecture/module-map.md`. The completed contract inventories existing ignored derived schemas and aggregates, records deterministic metric definitions, and reports technical readiness without calculating human-question results, creating excerpts or evidence cards, accepting identity candidates, or creating a person map. Content-bearing records remain compressed under ignored `working/`; local review reports start masked. No attachment binary content is decoded, persisted, hashed, inspected, or executed, and no external service processes real data.
+See [current state](docs/current-state.md) and the [human questions charter](docs/questions.md).
+
+## Privacy boundary
+
+- `private-data/` and `working/` are ignored and private.
+- Real names, addresses, subjects, folders, labels, message text, Contacts, Calendar values, and attachment metadata never belong in tracked files or synthetic fixtures.
+- Source archives and attachment binaries are never uploaded or sent to external services. Attachment binaries are never opened.
+- Commands that read source archives or write private outputs are labeled in the [command reference](docs/reference/commands.md).
+
+The full non-negotiable rules are in [privacy and data handling](docs/reference/privacy-and-data.md).
 
 ## Setup
 
-Use Node.js 24.16.0 and npm: `nvm use`, `npm install`, then `npm run verify`.
+```sh
+nvm use
+npm install
+npm run verify
+```
 
-## Commands
+## Primary workflows
 
-- `npm run archive:inspect -- private-data/jason.olm` prints file metadata and a small leading-byte signature without hashing or extracting the archive.
-- `npm run archive:folders -- private-data/jason.olm` writes a private, counts-only `working/folder-summary.json` from ZIP entry paths.
-- `npm run archive:inventory -- private-data/jason.olm` classifies every central-directory entry and writes private size/count aggregates without opening members.
-- `npm run archive:metadata:probe -- private-data/jason.olm` streams a deterministic sample and prints aggregate diagnostics only.
-- `npm run archive:metadata -- private-data/jason.olm` streams one message XML entry at a time into private `working/message-metadata.ndjson`.
-- `npm run analyze:years` streams that NDJSON into private `working/year-summary.json`.
-- `npm run analyze:activity` writes private annual, monthly, folder-lifecycle, and activity-pulse aggregates.
-- `npm run report:activity` writes a self-contained private `working/mail-activity-report.html`; folder names are masked on every load until locally revealed.
-- `npm run archive:correspondents:probe -- private-data/jason.olm` samples envelope schema fields and prints aggregate diagnostics only.
-- `npm run archive:correspondents -- private-data/jason.olm` streams a separate private envelope index without changing the minimal metadata index.
-- `npm run analyze:correspondents` writes private correspondent timelines, deterministic indicators, and manual-review candidates.
-- `npm run report:correspondents` writes a self-contained private correspondent report with correspondent and folder reveal controls off by default.
-- `npm run audit:correspondent-unicode` audits names, addresses, and folders and performs a capped hash-only source comparison for suspicious display names.
-- `npm run normalize:correspondent-names` preserves raw display names and applies only trimming, NFC, or exact reversible mojibake repair into a separate private index.
-- `npm run identities:prepare-review` creates a private, entirely unselected identity checklist for manual editing.
-- `npm run identities:apply-review` validates explicit selections and creates the ignored identity configuration; it never chooses addresses.
-- `npm run analyze:direction` recomputes direction from the normalized index without rereading the OLM.
-- `npm run takeout:inventory -- <zip...>` inventories Takeout central directories without opening member payloads.
-- `npm run gmail:probe -- <zip...>` proves the MBOX boundary/header shape through a deterministic streaming sample.
-- `npm run gmail:extract -- <zip...>` streams bounded Gmail headers directly from the ZIP member into private NDJSON.
-- `npm run analyze:gmail-direction`, `analyze:gmail-overlap`, and `analyze:gmail-coverage` classify Gmail direction and compare separate-source coverage.
-- `npm run analyze:gmail-closeout` derives aggregate parse, warning, unknown-direction, and exact-overlap diagnostics from the existing private indexes without rereading the MBOX.
-- `npm run analyze:gmail-correspondents` derives private Gmail correspondent timelines from the existing directed index.
-- `npm run analyze:correspondent-sources` aligns exact normalized mailbox addresses across the existing Gmail and Outlook directed indexes; name-only keys remain source-scoped and source counts remain separate.
-- `npm run report:gmail-coverage` writes a private masked local coverage report.
-- `npm run report:correspondent-sources` writes a private masked, self-contained Gmail/Outlook correspondent source report.
-- `npm run export:correspondent-source-review` writes a reveal-free sanitized source review after a fail-closed private-value scan.
-- `npm run analyze:correspondence-archaeology` derives source-separated rankings, era comparisons, lost-contact candidates, deterministic surprises, and a private experimental GhostLynks evidence file from existing indexes only.
-- `npm run report:correspondence-archaeology` writes the private masked archaeology report.
-- `npm run export:correspondence-archaeology-review` writes a bounded, opaque-ID, reveal-free sanitized review after an independent fail-closed scan.
-- `npm run refresh:archaeology-evidence` derives the immutable-base enrichment, bounded review artifacts, evidence/config reviews, both masked reports, and exactly eight private early-insight documents.
-- `npm run report:archaeology-evidence` regenerates both HTML reports from existing corrected artifacts without rerunning evidence derivation.
-- `npm run generate:deep-context-preflight` writes private metadata-only archive composition and storage estimates from existing inventories; it does not reopen archives or payloads.
-- `npm run deep-context:resource-preflight` verifies recorded source metadata and local capacity without opening payloads.
-- `npm run deep-context:probe` runs the eight deterministic Phase 5A format probes and hard gate.
-- `npm run outlook:extract-context` and `npm run gmail:extract-context` atomically replace source-scoped message indexes, canonical content streams, and attachment-metadata streams.
-- `npm run outlook:extract-contacts`, `google:extract-contacts`, `outlook:extract-calendar`, and `google:extract-calendar` build separate private source streams without merging identities or expanding recurrence rules.
-- `npm run deep-context:validate-segmentation`, `deep-context:thread-evidence`, `deep-context:identity-evidence`, and `deep-context:reconcile` validate and derive non-canonical evidence from ignored local outputs.
-- `npm run deep-context:quality-report` writes the masked, stratified local quality review; `npm run deep-context:quality-packet` exports only the allowlisted `deep-extraction-quality` profile.
-- `npm run deep-context:integrity-packet` exports the bounded `deep-context-integrity` corrective-review profile. It excludes full message, Contact, Calendar, attachment, thread, and identity streams.
-- `npm run deep-context:integrity-audit` writes the failed-representation and canonical-markup-residue audits.
-- `npm run deep-context:integrity-closeout` writes the read-only pending human decision artifact and masked report; it does not authorize Phase 5B.
-- `npm run deep-context:integrity-closeout-packet` exports the bounded `deep-context-integrity-closeout` profile with hashes, caps, and full-stream exclusions.
-- `npm run deep-context:prepare-integrity-decisions` creates the private 28-item human decision template once and refuses to overwrite it.
-- `npm run deep-context:apply-integrity-decisions` validates human decisions, safety acknowledgements, current evidence fingerprints, and every packet payload, then writes separate masked completion outputs without starting Phase 5B.
-- `npm run identity:entry-gate` validates the completed human closeout without changing data.
-- `npm run identity:self-identities -- --confirmed-address <address>` applies explicitly confirmed self identities to existing derived observations.
-- `npm run identity:mailbox-index`, `identity:candidates`, `identity:reconcile`, `identity:report`, and `identity:atlas` own mailbox indexing, candidate generation, reconciliation, masked reporting, and the source-separated atlas.
-- `npm run identity:prepare-decisions` creates the hash-bound private decision file once; `identity:packet` exports its bounded historical review profile.
-- `npm run mailbox-analysis:readiness` writes the readiness completion without accepting candidates or starting analysis.
-- `npm run mailbox-analysis:contract:entry` and `mailbox-analysis:contract:generate` validate and generate the contract-only outputs. They have no `--force` mode.
-- `npm run mailbox-analysis:contract:packet` exports the strict 2 MiB contract review packet with a relative-path run-state summary.
-- `npm run test:identity` and `npm run test:mailbox-analysis-contract` run fictional-only focused tests. Historical `phase5b:*`, `phase5c:*`, `test:phase5b`, and `test:phase5c` names delegate to these semantic commands.
-- `npm run export:private-analysis-review -- --profile phase4` writes an explicitly private, not-sanitized, compressed and size-capped bounded review ZIP under `working/review-packets/`. Use `--allow-oversize` only as an explicit override.
-- `npm run people:validate-map` validates a manual private person/address map and prepares non-binding candidates.
-- `npm run analyze:people` runs only after a real person map and identity configuration validate.
-- `npm run export:sanitized-review` creates a masked, reveal-free review directory after a fail-closed privacy scan.
-- `npm run mail:report -- private-data/jason.olm` refreshes the inventory, activity summary, and report without rerunning message extraction.
-- `npm run verify:fast` runs lint and strict TypeScript checks.
-- `npm run verify` also runs synthetic-fixture tests.
-- `npm run zip:repo-review` makes a privacy-checked source review ZIP under ignored `repo-reviews/`.
+```sh
+# Discover commands and inspect one command’s safety metadata
+npm run mail -- help
+npm run mail -- help archive inventory
+
+# Inspect or inventory a local archive
+npm run mail -- archive inspect <archive-path>
+npm run mail -- archive inventory <archive-path>
+
+# Build reports from their documented existing inputs
+npm run mail -- report activity
+npm run mail -- report correspondents
+
+# Export an explicitly selected private review profile
+npm run mail -- review private-analysis --profile <profile>
+
+# Validate code or create a privacy-checked source-review ZIP
+npm run verify
+npm run zip:repo-review
+```
+
+Commands marked `internal` or `historical` are retained for reproducibility, not normal daily use. Review their detailed inputs before running them.
 
 ## Repository map
 
-- `private-data/`: ignored local source archives; never commit or export.
-- `src/cli/`: safe archive inspection, activity analysis, and report entry points.
-- `src/lib/`: reusable archive-inspection, lexical date, analysis, and report logic.
-- `src/model/`: future normalized, metadata-only mail model.
-- `scripts/`: privacy-checked repository-review export plus a narrow Python standard-library OLM adapter.
-- `tests/`: synthetic fixtures only.
-- `working/`: ignored private generated data, created only when needed.
+- `src/identity/`: mailbox identity, candidates, reconciliation, and decisions.
+- `src/analysis/`: correspondent-atlas and mailbox-analysis contract logic.
+- `src/reporting/`: masked private report rendering.
+- `src/cli/`: the command catalog, dispatcher, and existing focused entry points.
+- `scripts/`: the narrow Python streaming adapters and repository-review exporter.
+- `tests/`: synthetic fixtures and privacy/contract tests only.
+- `docs/`: current guidance, workflows, references, and clearly separated history.
+- `private-data/`: ignored private source archives and configuration.
+- `working/`: ignored private derived data and reports.
 
-## Privacy boundary and data layers
-
-The real archive and every generated inventory, normalized record, or report remain local and ignored. Real email contents, addresses, subjects, folder inventories, attachment names, Contacts, and Calendar values never belong in commits, synthetic fixtures, repository-review ZIPs, external APIs, cloud services, or remote AI tools. Phase 5A body access is explicitly local and limited to the deep-context commands.
-
-The raw OLM is the private source of truth. The archive-family inventory uses only ZIP central-directory names and size metadata. Narrow Python adapters use `zipfile` and SAX to stream minimal timestamp/Message-ID metadata or envelope mailboxes one member at a time, with external XML entities disabled. TypeScript remains responsible for normalized analysis and local reports. Timestamps are parsed lexically as recorded calendar components; values without `Z` or a real offset remain timezone-unknown and are never silently converted through JavaScript `Date`.
-
-Direction is classified only from addresses explicitly placed in ignored `private-data/mail-identities.json`; without that file it remains `unknown`. The private report states whether explicit identities are configured. Fictional configuration formats are provided in the committed `.example.json` files. Alias candidates are review suggestions only, and distinct addresses are never automatically merged.
-
-Display-name Unicode is audited rather than globally replaced. Raw values are retained in the private normalized index. Automatic mojibake repair requires an exact Latin-1/UTF-8 round trip and fewer known markers; legitimate accents and a lone `Å` are left alone. NFKC is diagnostic only. Identity ownership and person/address mappings are manual decisions.
-
-The private correspondent report encodes reveal-only JSON as UTF-8 Base64 and decodes it with a fatal UTF-8 `TextDecoder` in the browser. A prior binary-string `atob()` decode corrupted non-ASCII reveal labels at display time; the audited source values and normalized index did not require character replacement and were not mutated.
-
-The reports remain descriptive. Private names, addresses, domains, folders, labels, subjects, bodies, Contacts, Calendar values, and attachment metadata appear only in ignored outputs and start masked where rendered. Original source archives remain immutable. Gmail and Outlook remain separate; exact normalized Message-ID is the only automatic cross-source overlap rule. Phase 5A.1 corrects body representation, grouped vCards, Calendar anomaly accounting, attachment references, segmentation, and weak thread evidence, but still creates only evidence and unselected self candidates—not canonical conversations or people. Person mapping, friend classification, life-category analysis, sentiment or psychological interpretation, attachment-content extraction, and cloud/AI processing remain deferred to an explicitly authorized later phase.
-
-User-authored folders and Gmail labels are strong semantic evidence, but neither proves relationship quality nor guarantees complete category coverage. The reproducible bulk heuristic is a review indicator, not a human-versus-automated classifier. Mailbox fragments require explicit person mapping before person-level conclusions. Private review packets retain real private data and are fundamentally different from reveal-free sanitized exports.
-
-Phase 5B preserves the distinction between a mailbox and a natural person. Exact normalized address equality may align the same mailbox across sources, but cross-address person candidates remain pairwise, unaccepted, and visibly qualified by contradictions and service/shared-mailbox risks. The atlas preview ranks mailbox observations only; it never uses pending candidates as accepted people or calculates merged person totals.
-
-Exact compatible display names, timeline compatibility, shared folders or labels, name frequency or stability, signature, phone, fax, Calendar, thread, and general activity evidence are corroborating-only. Same-name observations are preserved as bounded connected-component alias signals rather than pairwise decision cliques. Mailbox-first readiness permits a later mailbox-level analysis with explicit fragmentation warnings; person-resolved readiness remains false until a separate human decision-application workflow exists.
+Start with the [documentation map](docs/index.md), then use [current state](docs/current-state.md), [questions](docs/questions.md), [commands](docs/reference/commands.md), [architecture](docs/reference/architecture.md), or [project history](docs/history/index.md).

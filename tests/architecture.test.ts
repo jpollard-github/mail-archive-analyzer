@@ -47,15 +47,16 @@ void test('historical compound alignment field is isolated to compatibility boun
   ]);
 });
 
-void test('compatibility npm aliases delegate to semantic commands', async () => {
+void test('package scripts expose one semantic operational driver and no phase aliases', async () => {
   const packageJson = JSON.parse(await readFile('package.json', 'utf8')) as {
     scripts: Record<string, string>;
   };
-  const compatibility = Object.entries(packageJson.scripts)
-    .filter(([name]) => /^phase5[bc]:/u.test(name) || /^test:phase5[bc]$/u.test(name));
-  assert.ok(compatibility.length > 0);
-  for (const [, command] of compatibility) {
-    assert.match(command, /^npm run (?:identity:|mailbox-analysis:|test:identity|test:mailbox-analysis-contract)/u);
-    assert.doesNotMatch(command, /src\/.*(?:phase5b|phase5c|mailbox-first)/iu);
-  }
+  assert.equal(
+    packageJson.scripts.mail,
+    'node --import tsx src/cli/mail-archive.ts',
+  );
+  assert.deepEqual(
+    Object.keys(packageJson.scripts).filter((name) => /^phase5[bc]:/u.test(name)),
+    [],
+  );
 });

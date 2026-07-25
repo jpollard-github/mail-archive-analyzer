@@ -3,66 +3,55 @@
 ## Start here
 
 - Read `AGENTS.md`, `README.md`, and `TODO.md` before changing the repository.
+- Use `docs/index.md` to distinguish current guidance from historical records.
+- Treat `docs/reference/privacy-and-data.md` as the detailed data-handling contract.
 
-## Privacy
+## Non-negotiable privacy
 
-- `jason.olm` and everything under `private-data/` are private.
-- Preserve Google Takeout archives under `private-data/` exactly. Phase 5A commands may stream the explicitly authorized Gmail message, Contacts, and Calendar payload families directly from original ZIP members; other commands remain metadata-only unless their contract says otherwise.
-- Never commit, archive, copy into fixtures, expose, upload, transmit, or print email contents.
-- Everything under `working/` is private and ignored.
-- Treat every generated inventory, summary, and report under `working/` as private even when it contains aggregates only.
-- Use no external APIs or cloud services for mail data.
-- Do no AI processing of email contents without an explicit future request.
-- Keep body extraction off outside the explicit Phase 5A deep-context commands.
-- Phase 5A may locally extract subjects, canonical readable bodies, safe HTML-to-text, bounded excerpts, attachment names/metadata, Contacts, and Calendar records into ignored private outputs. Attachment binary content remains prohibited.
-- Keep real folder, correspondent, address, and domain values inside ignored private outputs. Local HTML reports must mask them by default on every load.
-- Classify direction only from explicit addresses in ignored `private-data/mail-identities.json`; never infer ownership from frequency.
-- Use only synthetic fixtures in tests.
-- Never place real names, addresses, subjects, folder inventories, or message excerpts in committed tests or documentation.
+- `jason.olm`, everything under `private-data/`, and everything under `working/` are private.
+- Never commit, archive into source-review ZIPs, copy into fixtures, expose, upload, transmit, or print real mail content or private identifiers.
+- Use no external APIs, cloud services, or remote AI processing for mail data.
+- Use only fictional synthetic fixtures in tracked tests and documentation.
+- Do not read source archives, message-content streams, Contacts, Calendar records, or attachment metadata unless the current user request explicitly authorizes that exact operation.
+- Never open, decode, persist separately, hash, inspect, execute, or transmit attachment binary content.
+- Keep private HTML reports masked by default on every load.
+- Direction and ownership come only from explicit ignored configuration; never infer them from frequency or display-name similarity.
 
-## Engineering
+## Identity and interpretation
 
-- Make the smallest coherent change.
-- Use npm and the Node version in `.nvmrc`.
-- Keep dependencies minimal.
-- Keep Python limited to the standard-library streaming adapter; TypeScript owns normalized analysis.
-- Inventory archive families from ZIP central-directory metadata only; do not open members for composition accounting.
-- Preserve offset-unknown timestamps as timezone-unknown. Never append `Z` or convert them through JavaScript `Date`.
-- Keep activity reporting descriptive. Do not infer relationships, life chapters, diagnoses, work periods, or emotional states.
-- Never merge correspondent identities automatically. Manual alias mappings and candidate reviews remain private and ignored.
-- Preserve raw display names. Apply only NFC, trimming, or an exact reversible UTF-8/Latin-1 mojibake repair; never globally replace suspicious characters or mutate addresses.
-- Identity ownership and person/address mappings require explicit private configuration. Frequency and display-name similarity are not proof.
-- Sanitized review exports must use export-local opaque sequence IDs rather than address-derived digests, contain no reveal payload, and pass a private-value scan against an independent data-free HTML baseline before being described as shareable.
-- Private analysis review packets are intentionally not sanitized. Build them only from an explicit profile allowlist under `working/`, include a prominent warning and per-file hashes, and never include source archives, full directed indexes, full Calendar or Contacts streams, or binary attachments.
-- Classify a nominal plain body, Contact note, or Calendar description before treating it as readable text. HTML-like source values must pass through the safe converter; retain only alternate-representation lengths and digests.
-- Forensically classify every failed readable representation, preserve before/after source status, and fail closed on unresolved meaningful text or active HTML-like canonical residue.
-- Keep structural source parse status separate from readable-representation status for messages, Contacts, and Calendar records.
-- Bounded quality samples use one opaque row identity with `selectionReasons[]`; every requested class must report qualifying, selected, unavailable, and cap-truncation accounting.
-- Parse grouped vCard properties by base property and preserve group/label evidence. Normalize Calendar `mailto:` values into source-scoped address evidence without asserting ownership.
-- Keep logical attachment references and physical ZIP entries as separate populations. Physical attachment entries may be inventoried from central-directory metadata but never opened, decoded, persisted separately, hashed, inspected, or executed.
-- Reconcile attachment logical counts and declared bytes independently from physical ZIP counts and storage bytes; duplicate central-directory paths require occurrence-qualified physical identities.
-- Signature identity evidence requires a confidence of at least `0.85` and must be bounded before quoted history and automated footers.
-- Decode Base64-embedded private report payloads explicitly as UTF-8 with fatal error handling; `atob()` output is bytes, not decoded text.
-- Keep Gmail and Outlook as separate sources. Exact normalized Message-ID is the only automatic overlap rule. The exact-overlap-adjusted row count subtracts confirmed pairs only and is not a canonical distinct-message count.
-- Build correspondence archaeology only from existing ignored derived indexes. Treat “lost-contact candidate” as a deterministic mailbox observation, never a claim of friendship, relationship meaning, or person identity.
-- Keep the generated integrity-closeout pending artifact, the create-once human decision file, and completed validation outputs separate. Never overwrite human decisions or start Phase 5B from the closeout application command.
-- In Phase 5B, exact normalized address equality creates one cross-source mailbox entity, not a natural-person identity. Name-only observations remain source-scoped.
-- In Phase 5B.1, only an existing explicit private human map or exact same-record Contact co-membership may form a cross-address decision candidate. Display names, name tokens, name frequency or stability, timelines, folders, labels, signatures, phones, fax values, Calendar, threads, and general activity remain corroborating-only and must stay outside the decision queue unless independent candidate-forming evidence exists.
-- Treat Contact co-membership, Calendar evidence, signatures, phones, fax values, folders, labels, frequency, and noncanonical thread edges as candidate or corroborating evidence only. They cannot independently accept a cross-address person merge.
-- Keep service, organization, shared, role, relay, proxy, legal, unsubscribe, generic-contact, sender-mismatch, repeated-value, footer, multi-value, contradictory-name, timeline, and self conflicts visible. Never create a transitive person cluster through weak or caution evidence.
-- Phase 5B person-resolution decisions are create-once, hash-bound, private human input. Pending candidates never influence merged totals, and no accepted cross-address map exists until a later explicit human application workflow.
-- Keep the correspondent atlas preview mailbox-level and source-separated. Do not infer friendship, closeness, motives, relationship endings, current contactability, or psychological meaning.
-- Phase 5C.0 inventories only existing ignored derived inputs, records schema paths and aggregates without row values, and defines deterministic metrics without calculating human-question results. Keep its run state separate under `working/deep-context/human-questions/`; never add Phase 5C stages to the Phase 5A/5B run state or weaken the Phase 5B decision binding.
-- In Phase 5C, exact mailboxes remain the default identity unit, existing explicit private person maps remain authoritative, and unresolved fragmentation signals can add limitations only. Source archives, attachment binaries, excerpts, evidence cards, correspondent rankings, outreach, and final human-question reports remain outside the Phase 5C.0 contract pass.
-- Organize enduring tracked identity and mailbox-analysis code by semantic responsibility, not historical phase. Historical names belong only at artifact, serialized-stage, compatibility-command, or historical-document boundaries.
-- Future mailbox-analysis run state and review packets must store repository-relative paths. The mailbox-analysis contract packet remains an explicit nine-entry allowlist with a fixed 2 MiB cap and must exclude the original absolute-path historical run state.
-- Do not add a database, web app, authentication, cloud deployment, Docker, CI, or analytics without an explicit request.
-- Demonstrate parsing claims against the real archive.
+- Exact normalized address equality identifies one mailbox across sources, not a natural person.
+- Never merge correspondents automatically. Cross-address ownership or person mappings require explicit private human configuration.
+- Candidate and alias evidence never becomes an accepted mapping by itself. Keep service, organization, shared, role, relay, proxy, legal, unsubscribe, generic-contact, sender-mismatch, repeated-value, footer, multi-value, contradictory-name, timeline, and self cautions visible.
+- Preserve raw display names. Apply only NFC, trimming, or exact reversible UTF-8/Latin-1 mojibake repair; never globally replace suspicious characters or mutate addresses.
+- Keep Gmail and Outlook source observations separate. Exact normalized Message-ID is the only automatic overlap rule.
+- Keep reporting descriptive. Do not infer friendship, relationship meaning, motives, diagnoses, treatment, work periods, life chapters, or emotional states from mailbox evidence alone.
+
+## Engineering and artifacts
+
+- Make the smallest coherent change and keep dependencies minimal.
+- Use npm and the Node version in `.nvmrc`; keep Python limited to the standard-library streaming adapters.
+- Inventory archive families from ZIP central-directory metadata only.
+- Preserve offset-unknown timestamps as timezone-unknown; never append `Z` or convert them through JavaScript `Date`.
+- Keep structural source-parse status separate from readable-representation status.
+- Preserve logical attachment references and physical ZIP entries as separate populations.
+- Never rewrite immutable ignored completion artifacts, historical wire fields, stage IDs, create-once human decisions, or hash bindings merely to modernize vocabulary.
+- Future persisted run-state and packet paths must be repository-relative.
+- Do not add a database, web application, authentication, cloud deployment, Docker, CI, analytics, or external integration without an explicit request.
 - Do not commit unless explicitly asked.
+
+Focused technical contracts live in:
+
+- `docs/reference/privacy-and-data.md`
+- `docs/reference/storage-contract.md`
+- `docs/reference/message-content.md`
+- `docs/reference/contacts-calendar.md`
+- `docs/reference/attachments.md`
+- `docs/reference/run-state.md`
+- `docs/concepts/domain-language.md`
 
 ## Validation
 
-- Run the smallest relevant validation.
+- Run the smallest relevant validation, then the full required checks for the task.
 - Report exact commands and results.
-- Never claim parsing, folder enumeration, archive completeness, or privacy safety unless actually verified.
+- Never claim parsing, completeness, privacy safety, or archive coverage unless actually verified.
 - Report uncertainty instead of inventing success.
