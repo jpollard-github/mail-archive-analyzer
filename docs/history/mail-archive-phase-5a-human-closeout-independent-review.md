@@ -42,7 +42,7 @@ The older tracked independent-review note records `153,525` bytes for an earlier
 - 143 entries
 - 350,545 bytes
 - no `working/`, source archives, private packets, nested ZIPs, `node_modules`, `.git`, or non-example private configuration
-- no absolute `/Users/jason` paths
+- no absolute local-user home paths
 - 250 email-like fixture values, all under `example.invalid`
 - independent Python tests passed: 45/45
 

@@ -3,7 +3,7 @@
   "identities": [
     {
       "label": "Primary mailbox",
-      "addresses": ["jason@example.invalid"],
+      "addresses": ["owner@example.invalid"],
       "aliases": ["jp@example.invalid"]
     }
   ]

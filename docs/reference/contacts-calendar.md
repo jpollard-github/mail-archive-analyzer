@@ -2,9 +2,9 @@
 
 ## macOS Contacts for iMessage
 
-The macOS workflow uses public Contacts.framework as its canonical semantic source and privately exports all readable public fields, unified and non-unified views, containers, groups and memberships, images, and vCards. Public-key availability and omissions are explicit. The staged VCF, `.abbu`, and raw AddressBook directory are immutable preservation and cross-check inputs, not additional contact corpora. See [macOS Contacts extraction](../workflows/macos-contacts-extraction.md).
+The staged all-contacts VCF is the canonical semantic source for the current macOS/iMessage closeout. One private canonical record is projected per card, and the lossless layer retains every property occurrence, parameter, grouped label, warning, source/card hash, embedded image reference, and unknown or Apple-specific property. The `.abbu` and raw AddressBook directory are immutable overlapping preservation views, not additional contact corpora. Contacts.framework is optional enrichment for framework-only structure and never blocks the VCF-derived outputs. See [macOS Contacts extraction](../workflows/macos-contacts-extraction.md).
 
-The compact private handle index contains only phone/email matching evidence and Contact-card communication values. Exact unique equality may identify a unified Mac Contact card automatically for iMessage; collisions stay ambiguous. It does not establish natural-person identity, relationship meaning, current ownership, or historical ownership. Outlook and Gmail Contact matching is deliberately deferred from this workflow.
+The compact private handle index contains only phone/email matching evidence, field labels, card provenance, and co-located communication values. Exact unique equality may identify one canonical vCard Contact card automatically for iMessage; collisions stay ambiguous. It does not establish natural-person identity, relationship meaning, current ownership, or historical ownership.
 
 ## Outlook and Google sources
 
@@ -18,4 +18,4 @@ Structural XML/property parsing and readable note/description conversion are sep
 
 Google `PHOTO` properties are counted as accounted metadata occurrences. Their parameters and presence may be retained, but URI targets are not fetched and embedded photo bytes are not decoded or persisted.
 
-Exact address co-membership in one Contact record and organizer/attendee addresses are identity evidence only. They do not merge addresses or prove person ownership. A display name on a proxy or service address is not ownership evidence.
+Exact address co-membership in one Contact record and organizer/attendee addresses are identity evidence only. They do not merge addresses or prove person ownership. A display name on a proxy or service address is not ownership evidence. The readiness checkpoint creates no accepted person map and infers no relationship meaning.

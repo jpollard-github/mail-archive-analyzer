@@ -25,7 +25,7 @@ Begin with:
 - 10–20 central people and their roles;
 - 15–30 major timeline anchors, periods, or changes;
 - primary communication channels and the periods when each mattered;
-- the [seven original human questions](../questions.md), recorded as questions or hypotheses.
+- user-supplied questions, recorded as questions or hypotheses rather than conclusions.
 
 Add important residences and meaningful places as they become relevant. Approximate dates such as `2007`, `2016-04`, or `unknown` are valid.
 

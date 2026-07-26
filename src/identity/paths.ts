@@ -97,7 +97,7 @@ export const compareText = (left: string, right: string): number => left < right
 export const sortedUnique = (values: string[]): string[] => [...new Set(values)].sort(compareText);
 export const normalizeAddress = (value: unknown): string | undefined => {
   if (typeof value !== 'string') return undefined;
-  const normalized = value.trim().toLocaleLowerCase('en-US');
+  const normalized = value.normalize('NFC').trim().toLocaleLowerCase('en-US');
   return ADDRESS.test(normalized) ? normalized : undefined;
 };
 export const mailboxId = (address: string): string =>

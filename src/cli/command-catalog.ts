@@ -169,10 +169,10 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
     rerunnable: 'yes',
   }),
 
-  define('contacts macos extract', 'Extract all readable public macOS Contacts fields and preserve staged vCards and local assets privately.', [python('scripts/macos_contacts_extract.py', ['extract'])], [], {
+  define('contacts macos extract', 'Project the staged all-contacts VCF into canonical private contacts, preserve raw properties and assets, and build the exact handle index.', [python('scripts/macos_contacts_extract.py', ['extract'])], [], {
     requiredInputs: [
-      'Authorized local macOS Contacts store',
       'Staged aggregate VCF, .abbu package, and raw AddressBook directory under private-data/contacts/macos/',
+      'Optional live Contacts.framework access only when --framework-enrichment is explicitly supplied',
     ],
     principalOutputs: [
       'working/context/macos-contacts.ndjson.gz',
@@ -209,7 +209,7 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
     rerunnable: 'yes',
   }),
 
-  define('imessage match-contacts', 'Match iMessage handles to unified macOS Contact cards using exact normalized values only.', [python('scripts/imessage_contact_match.py')], [], {
+  define('imessage match-contacts', 'Match iMessage handles to canonical staged-vCard Contact cards using exact normalized values only.', [python('scripts/imessage_contact_match.py')], [], {
     requiredInputs: [
       'private-data/imessage/Messages/chat.db and snapshot sidecars',
       'working/context/imessage-inventory.json',
@@ -399,22 +399,6 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
       'working/review-packets/mail-analysis-private-corresponded-most-reviewed-*.zip',
     ],
   }),
-  define('questions relationship-meaning-trial', 'Run the bounded two-person relationship-meaning trial from exact private bindings and existing derived authored-message streams.', [node('src/cli/analyze-relationship-meaning-trial.ts')], [], {
-    requiredInputs: [
-      'Hash-bound working/context/human-context.json and human-context-summary.md',
-      'Existing reviewed Question 1 overlay artifacts',
-      'Exact private address bindings supplied as command arguments',
-      'Existing derived Outlook and Gmail message indexes and message-content streams',
-    ],
-    principalOutputs: [
-      'working/answers/relationship-meaning-trial/',
-      'working/review-packets/mail-analysis-private-relationship-meaning-trial-*.zip',
-    ],
-    readsSourceArchives: false,
-    writesPrivateOutputs: true,
-    rerunnable: 'yes',
-  }),
-
   define('report activity', 'Render the private masked activity report.', [node('src/cli/generate-activity-report.ts')], ['report:activity']),
   define('report correspondents', 'Render the private masked correspondent report.', [node('src/cli/generate-correspondent-report.ts')], ['report:correspondents']),
   define('review sanitized', 'Export the legacy sanitized review bundle.', [node('src/cli/export-sanitized-review.ts')], ['export:sanitized-review'], {
@@ -427,7 +411,7 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
     {
       runtime: 'python3',
       target: 'scripts/olm_inventory.py',
-      fixedArguments: ['private-data/jason.olm'],
+      fixedArguments: ['private-data/archive.olm'],
       acceptsUserArguments: false,
     },
     {
@@ -441,7 +425,7 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
       acceptsUserArguments: false,
     },
   ], ['mail:report'], {
-    requiredInputs: ['private-data/jason.olm and existing metadata outputs'],
+    requiredInputs: ['private-data/archive.olm and existing metadata outputs'],
     principalOutputs: ['working/archive-family-summary.json', 'working/activity-summary.json', 'working/mail-activity-report.html'],
     readsSourceArchives: true,
   }),

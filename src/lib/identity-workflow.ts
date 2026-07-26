@@ -30,7 +30,7 @@ export async function prepareIdentityReview(candidatePath: string, outputPath: s
     const address = candidate.address.trim().toLocaleLowerCase('en-US'); const item = evidence.get(address); const years = [...(item?.years ?? [])].sort((a, b) => a - b);
     return { address, senderCount: correspondentPath ? (item?.senderCount ?? 0) : candidate.senderCount, recipientCount: item?.recipientCount ?? 0, totalAppearances: correspondentPath ? (item?.totalAppearances ?? 0) : candidate.senderCount, ...(years[0] === undefined ? {} : { firstObservedYear: years[0], lastObservedYear: years[years.length - 1] as number }), selected: false, label: '' };
   }).sort((a, b) => b.senderCount - a.senderCount || b.totalAppearances - a.totalAppearances || a.address.localeCompare(b.address));
-  const review: IdentityReview = { version: 1, instructions: 'Set selected to true only for addresses that belong to Jason.', candidates: candidates.map((candidate, index) => ({ maskedId: `Identity-${String(index + 1).padStart(3, '0')}`, ...candidate })) };
+  const review: IdentityReview = { version: 1, instructions: 'Set selected to true only for addresses that belong to the archive owner.', candidates: candidates.map((candidate, index) => ({ maskedId: `Identity-${String(index + 1).padStart(3, '0')}`, ...candidate })) };
   await atomicPrivateJson(outputPath, review); return { candidates: review.candidates.length, selected: 0, outputPath };
 }
 

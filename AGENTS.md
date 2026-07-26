@@ -2,13 +2,13 @@
 
 ## Start here
 
-- Read `AGENTS.md`, `README.md`, and `TODO.md` before changing the repository.
+- Read `AGENTS.md` and `README.md` before changing the repository.
 - Use `docs/index.md` to distinguish current guidance from historical records.
 - Treat `docs/reference/privacy-and-data.md` as the detailed data-handling contract.
 
 ## Non-negotiable privacy
 
-- `jason.olm`, everything under `private-data/`, and everything under `working/` are private.
+- Source archives, everything under `private-data/`, and everything under `working/` are private.
 - Never commit, archive into source-review ZIPs, copy into fixtures, expose, upload, transmit, or print real mail content or private identifiers.
 - Use no external APIs, cloud services, or remote AI processing for mail data.
 - Use only fictional synthetic fixtures in tracked tests and documentation.

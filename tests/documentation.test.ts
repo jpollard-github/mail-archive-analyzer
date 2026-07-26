@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { lstat, readFile, readdir } from 'node:fs/promises';
+import { access, lstat, readFile, readdir } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import test from 'node:test';
 
@@ -34,7 +34,6 @@ void test('all tracked-style Markdown links resolve, including heading anchors',
   const markdownPaths = [
     'README.md',
     'AGENTS.md',
-    'TODO.md',
     ...(await filesBelow('docs')).filter((path) => extname(path) === '.md'),
   ];
   const failures: string[] = [];
@@ -71,41 +70,27 @@ void test('documentation root is a small current navigation surface', async () =
   const rootMarkdown = (await readdir('docs'))
     .filter((name) => extname(name) === '.md')
     .sort();
-  assert.deepEqual(rootMarkdown, ['current-state.md', 'index.md', 'questions.md']);
+  assert.deepEqual(rootMarkdown, ['current-state.md', 'index.md']);
   for (const directory of ['concepts', 'history', 'reference', 'workflows']) {
     const metadata = await lstat(join('docs', directory));
     assert.equal(metadata.isDirectory(), true);
   }
 });
 
-void test('questions charter preserves every original human question verbatim', async () => {
-  const questions = await readFile('docs/questions.md', 'utf8');
-  for (const question of [
-    'Who did I correspond with most?',
-    'Why did I stop corresponding with friends around 2016?',
-    'What changed in my Gmail correspondence from 2016 through 2019?',
-    'Which friends or correspondents faded, disappeared, or returned?',
-    'What trends are visible across mood, finances, relationships, work, moves, health or treatment, pets, and creative projects?',
-    'What is surprising or distinctive inside this archive?',
-    'What archive findings may later be useful to GhostLynks?',
-  ]) assert.match(questions, new RegExp(question.replace(/[?]/gu, '\\?'), 'u'));
-  for (const field of [
-    'Original question',
-    'Scope and time window',
-    'Identity unit',
-    'Evidence to use',
-    'Metrics or comparisons',
-    'Interpretations to evaluate',
-    'Limitations to preserve',
-    'Requested output',
-  ]) assert.match(questions, new RegExp(`^${field}$`, 'mu'));
-});
-
-void test('current work list has no stale candidate-review instruction', async () => {
-  const todo = await readFile('TODO.md', 'utf8');
-  assert.match(todo, /candidate queue contains zero rows/u);
-  assert.doesNotMatch(todo, /review every .*candidate/iu);
-  assert.ok(todo.split('\n').length < 30);
+void test('paused project has no tracked work list', async () => {
+  const retiredPath = ['TO', 'DO.md'].join('');
+  await assert.rejects(access(retiredPath));
+  const documentation = await Promise.all(
+    (await filesBelow('docs'))
+      .filter((path) => extname(path) === '.md')
+      .map((path) => readFile(path, 'utf8')),
+  );
+  const trackedText = [
+    await readFile('AGENTS.md', 'utf8'),
+    await readFile('README.md', 'utf8'),
+    ...documentation,
+  ].join('\n');
+  assert.equal(trackedText.includes(retiredPath), false);
 });
 
 void test('README is a concise landing page with current navigation', async () => {
@@ -118,8 +103,31 @@ void test('README is a concise landing page with current navigation', async () =
     'Primary workflows',
     'Repository map',
   ]) assert.match(readme, new RegExp(`^## ${heading}$`, 'mu'));
+  assert.match(readme, /Project status: paused\/closed/u);
+  assert.match(readme, /No active roadmap is maintained/u);
   assert.match(readme, /\]\(docs\/index\.md\)/u);
-  assert.match(readme, /\]\(docs\/questions\.md\)/u);
   assert.match(readme, /\]\(docs\/reference\/commands\.md\)/u);
   assert.match(readme, /\]\(docs\/history\/index\.md\)/u);
+});
+
+void test('current macOS Contacts guidance is VCF-first and framework-optional', async () => {
+  const workflow = await readFile(
+    'docs/workflows/macos-contacts-extraction.md',
+    'utf8',
+  );
+  const state = await readFile('docs/current-state.md', 'utf8');
+  assert.match(workflow, /staged all-contacts VCF is the canonical semantic source/u);
+  assert.match(workflow, /Contacts\.framework is optional enrichment/u);
+  assert.match(workflow, /needs no live Contacts permission/u);
+  assert.match(state, /Contacts\.framework is optional enrichment/u);
+  assert.doesNotMatch(workflow, /Contacts\.framework is the canonical semantic source/u);
+});
+
+void test('current Contact guidance remains generic and exact-match-only', async () => {
+  const contacts = await readFile('docs/reference/contacts-calendar.md', 'utf8');
+  const state = await readFile('docs/current-state.md', 'utf8');
+  assert.match(contacts, /Exact unique equality/u);
+  assert.match(state, /Exact normalized phone or email equality/u);
+  for (const value of [contacts, state]) assert.match(value, /relationship meaning/iu);
+  assert.match(state, /paused\/closed/u);
 });

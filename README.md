@@ -2,11 +2,13 @@
 
 Mail Archive Analyzer is a local TypeScript and standard-library Python toolkit for turning private Outlook OLM and Gmail Takeout exports into reproducible, source-separated metadata, identity evidence, and masked reports. Real archives and generated analysis stay on the local machine; the repository contains code, documentation, and synthetic tests only.
 
+> **Project status: paused/closed.** This private local archive-analysis project successfully built extraction and reconciliation tooling for Outlook, Gmail, Contacts, and iMessage data, but deeper personal-analysis work did not produce enough practical value to justify further development. The repository is retained as a private technical archive. No active roadmap is maintained.
+
 ## Current state
 
-The extraction and evidence foundation is complete, semantic identity and mailbox-analysis modules are in place, and the mailbox-analysis input contract is complete. The first deterministic question, “Who did I correspond with most?”, now has a reviewed Question 1-only correction overlay, concise integrated answer, and detailed source-specific appendices under ignored private output. No global cross-address person map has been accepted, and unresolved alias signals remain limitations rather than automatic decisions. Questions 2–3 remain the next intended analyses.
+The retained repository contains local extraction, normalization, source reconciliation, identity evidence, aggregate analysis, masked reporting, and privacy-checked review tooling. Historical private outputs remain ignored and local. The removed personal-analysis branch is not an active or supported workflow.
 
-See [current state](docs/current-state.md) and the [human questions charter](docs/questions.md).
+See [current state](docs/current-state.md).
 
 ## Privacy boundary
 
@@ -40,16 +42,10 @@ npm run mail -- archive inventory <archive-path>
 npm run mail -- report activity
 npm run mail -- report correspondents
 
-# Answer the completed first deterministic mailbox question
-npm run mail -- questions corresponded-most
-
-# Record private human context without reading archive data
-npm run mail -- context interview
-
 # Inventory a complete local Messages snapshot without selecting body columns
 npm run mail -- imessage inventory
 
-# Extract Mac Contacts, match exact iMessage handles, then review exceptions
+# Project the staged Mac Contacts VCF, match exact handles, then review exceptions
 npm run mail -- contacts macos extract
 npm run mail -- imessage match-contacts
 npm run mail -- imessage review-handles
@@ -76,4 +72,4 @@ Commands marked `internal` or `historical` are retained for reproducibility, not
 - `private-data/`: ignored private source archives and configuration.
 - `working/`: ignored private derived data and reports.
 
-Start with the [documentation map](docs/index.md), then use [current state](docs/current-state.md), [questions](docs/questions.md), [commands](docs/reference/commands.md), [architecture](docs/reference/architecture.md), or [project history](docs/history/index.md).
+Start with the [documentation map](docs/index.md), then use [current state](docs/current-state.md), [commands](docs/reference/commands.md), [architecture](docs/reference/architecture.md), or [project history](docs/history/index.md).

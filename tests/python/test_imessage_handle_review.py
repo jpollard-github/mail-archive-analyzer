@@ -651,6 +651,8 @@ class IMessageHandleReviewTests(unittest.TestCase):
                     str(database),
                     "--inventory",
                     str(inventory),
+                    "--matches",
+                    str(root / "absent-matches.json"),
                     "--human-context",
                     str(human),
                     "--person-map",

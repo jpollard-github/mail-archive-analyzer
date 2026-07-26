@@ -76,11 +76,17 @@ def database_fixture(root):
 
 def candidate(identifier, label):
     return {
+        "canonicalContactId": identifier,
         "unifiedContactId": identifier,
         "displayLabel": label,
         "allEmailAddresses": [],
         "allPhoneNumbers": [],
-        "matchingOccurrences": [],
+        "matchingOccurrences": [
+            {
+                "normalizationRule": "exact-normalized-value",
+                "equivalence": "exact-digit-equivalent",
+            }
+        ],
     }
 
 
@@ -103,7 +109,7 @@ def contact_index(path):
         },
     }
     value = {
-        "version": 1,
+        "version": 2,
         "normalization": {
             "email": "exact",
             "phone": "exact plus explicit US equivalence",
@@ -111,7 +117,14 @@ def contact_index(path):
             "fuzzyMatching": False,
         },
         "entries": entries,
-        "summary": {"unifiedContactCount": 4},
+        "summary": {"canonicalContactCount": 4},
+        "governance": {
+            "canonicalSource": "staged-macos-vcard",
+            "automaticMatchRule":
+                "exact-unique-normalized-phone-or-email",
+            "ambiguousMatchPolicy": "human-review",
+            "manualOverridePrecedence": True,
+        },
     }
     path.write_text(json.dumps(value), encoding="utf-8")
 
@@ -181,7 +194,45 @@ class IMessageContactMatchTests(unittest.TestCase):
             {"casey@example.invalid": decision},
         )
         self.assertEqual(result["matchCategory"], "manual-override")
+        self.assertEqual(
+            result["matchProvenance"]["outcome"], "manual-override"
+        )
+        self.assertTrue(
+            result["matchProvenance"]["manualDecisionProvenance"][
+                "precedenceApplied"
+            ]
+        )
         self.assertEqual(json.dumps(decision, sort_keys=True), before)
+
+    def test_match_provenance_names_source_rule_key_kind_and_candidates(self):
+        result = tool.match_one(
+            {
+                "rawHandle": "+1 (202) 555-0101",
+                "handleKind": "phone",
+            },
+            {
+                "phone:+12025550101": {
+                    "unifiedCandidates": [
+                        candidate("contact-a", "Fictional Alpha")
+                    ]
+                }
+            },
+            {},
+        )
+        provenance = result["matchProvenance"]
+        self.assertEqual(
+            provenance["sourceKind"], "staged-macos-vcard"
+        )
+        self.assertEqual(provenance["matchedValueKind"], "phone")
+        self.assertEqual(provenance["candidateContactCount"], 1)
+        self.assertEqual(
+            provenance["outcome"], "automatic-exact-unique"
+        )
+        self.assertEqual(
+            provenance["exactComparisonKeys"],
+            ["phone:+12025550101"],
+        )
+        self.assertTrue(provenance["normalizationRules"])
 
     def test_run_reconciles_all_handles_and_reports_direct_and_chat_coverage(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -216,6 +267,12 @@ class IMessageContactMatchTests(unittest.TestCase):
             )
             self.assertFalse(status["outlookGmailContactMatchingUsed"])
             self.assertEqual(database.read_bytes(), database_before)
+            result = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(result["version"], 2)
+            self.assertEqual(
+                result["governance"]["canonicalSource"],
+                "staged-macos-vcard",
+            )
 
     def test_source_mutation_fails_closed_without_replacing_outputs(self):
         with tempfile.TemporaryDirectory() as directory:

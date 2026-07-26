@@ -8,7 +8,7 @@ npm run mail -- imessage match-contacts
 npm run mail -- imessage review-handles
 ```
 
-The matcher automatically attaches an exact normalized phone or email value to one unified Mac Contact card when exactly one card contains that value. This is structural card identification, not proof of relationship meaning, current ownership, or ownership throughout the archive’s history. Exact collisions remain ambiguous, and unmatched values remain unresolved. No name, frequency, timing, location, message text, or social-context inference is used.
+The matcher automatically attaches an exact normalized phone or email value to one canonical staged-vCard Contact card when exactly one card contains that value. Match records retain the card source, comparison key, normalization rule, candidate count, and automatic/manual outcome. This is structural card identification, not proof of relationship meaning, current ownership, or ownership throughout the archive’s history. Exact collisions remain ambiguous, and unmatched values remain unresolved. No name, frequency, timing, location, message text, or social-context inference is used.
 
 The review command is exception-only by default. It skips exact unique matches and queues ambiguous matches, unmatched or nonstandard values, deferred cases, and manual edits. `--all` permits inspection of the full set. Existing manual decisions override automatic results and are never silently rewritten.
 

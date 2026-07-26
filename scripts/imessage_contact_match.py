@@ -66,7 +66,7 @@ def load_contact_index(path: Path) -> dict[str, object]:
         ) from error
     if (
         not isinstance(value, dict)
-        or value.get("version") != 1
+        or value.get("version") not in {1, 2}
         or not isinstance(value.get("entries"), dict)
         or value.get("normalization", {}).get("suffixMatching") is not False
         or value.get("normalization", {}).get("fuzzyMatching") is not False
@@ -110,7 +110,10 @@ def unique_candidates(
         for candidate in entry.get("unifiedCandidates", []):
             if not isinstance(candidate, dict):
                 raise ValueError("Malformed macOS Contact handle candidate.")
-            identifier = normalize_text(candidate.get("unifiedContactId"))
+            identifier = normalize_text(
+                candidate.get("canonicalContactId")
+                or candidate.get("unifiedContactId")
+            )
             if not identifier:
                 raise ValueError("Malformed macOS Contact handle candidate.")
             by_id[identifier] = candidate
@@ -125,6 +128,21 @@ def match_one(
     raw = normalize_text(evidence["rawHandle"])
     decision = manual.get(raw)
     candidates = unique_candidates(evidence, entries)
+    comparison_keys = candidate_keys(evidence)
+    matched_keys = [
+        key for key in comparison_keys if isinstance(entries.get(key), dict)
+    ]
+    normalization_rules = set()
+    for candidate in candidates:
+        for occurrence in candidate.get("matchingOccurrences", []):
+            if not isinstance(occurrence, dict):
+                continue
+            rule = occurrence.get("normalizationRule")
+            equivalence = occurrence.get("equivalence")
+            if rule:
+                normalization_rules.add(str(rule))
+            if equivalence:
+                normalization_rules.add(str(equivalence))
     if decision is not None:
         category = "manual-override"
         mapped_contact = None
@@ -161,7 +179,7 @@ def match_one(
     return {
         **evidence,
         "matchCategory": category,
-        "exactComparisonKeys": candidate_keys(evidence),
+        "exactComparisonKeys": comparison_keys,
         "macosContactCandidates": candidates,
         "mappedMacosContact": mapped_contact,
         "mappedManualPerson": mapped_person,
@@ -171,15 +189,37 @@ def match_one(
             if decision is not None
             else "exact-normalized-value-only"
         ),
-        "matchProvenance": (
-            ["existing explicit manual decision"]
-            if decision is not None
-            else (
-                ["exact macOS Contacts value equality"]
-                if candidates
-                else []
-            )
-        ),
+        "matchProvenance": {
+            "sourceKind": "staged-macos-vcard",
+            "matchedValueKind": (
+                evidence["handleKind"] if matched_keys else None
+            ),
+            "exactComparisonKeys": matched_keys,
+            "normalizationRules": sorted(normalization_rules),
+            "candidateContactCount": len(candidates),
+            "outcome": (
+                "manual-override"
+                if decision is not None
+                else (
+                    "automatic-exact-unique"
+                    if len(candidates) == 1
+                    else (
+                        "human-review-ambiguous"
+                        if len(candidates) > 1
+                        else "unmatched"
+                    )
+                )
+            ),
+            "manualDecisionProvenance": (
+                {
+                    "decisionId": decision.get("decisionId"),
+                    "status": decision.get("status"),
+                    "precedenceApplied": True,
+                }
+                if decision is not None
+                else None
+            ),
+        },
         "matchedValueKind": (
             evidence["handleKind"] if candidates else None
         ),
@@ -240,8 +280,9 @@ def aggregate(
             sum(int(row["chatLinkedMessageRows"]) for row in linked),
             chat_total,
         ),
-        "macosUnifiedContactCount": index.get("summary", {}).get(
-            "unifiedContactCount"
+        "macosCanonicalContactCount": index.get("summary", {}).get(
+            "canonicalContactCount",
+            index.get("summary", {}).get("unifiedContactCount"),
         ),
         "manualOverrideCount": counts["manual-override"],
         "exceptionCount": sum(
@@ -271,7 +312,7 @@ def render_summary(
         f"- Source snapshot integrity matched: {str(summary['sourceIntegrityMatches']).lower()}",
         f"- Inventory handle count matched: {str(summary['inventoryHandleCountMatches']).lower()}",
         f"- Total handles: {summary['totalHandles']}",
-        f"- macOS unified contacts: {summary['macosUnifiedContactCount']}",
+        f"- Canonical macOS vCard contacts: {summary['macosCanonicalContactCount']}",
         f"- Manual overrides preserved: {summary['manualOverrideCount']}",
         f"- Exceptions remaining for review: {summary['exceptionCount']}",
         "- Outlook and Gmail derived Contacts used: false",
@@ -307,7 +348,10 @@ def render_summary(
         contact = row.get("mappedMacosContact")
         if not isinstance(contact, dict):
             continue
-        identifier = str(contact["unifiedContactId"])
+        identifier = str(
+            contact.get("canonicalContactId")
+            or contact["unifiedContactId"]
+        )
         aggregate = top.setdefault(
             identifier,
             {
@@ -367,11 +411,12 @@ def run(
             "Current all-handle accounting does not match the completed inventory."
         )
     output = {
-        "version": 1,
+        "version": 2,
         "privacy": "PRIVATE — ignored local iMessage/macOS Contact matches",
         "generatedAt": iso_timestamp(now),
         "sourceSnapshotIntegrity": integrity,
         "normalization": index["normalization"],
+        "governance": index.get("governance", {}),
         "summary": summary,
         "matches": rows,
     }

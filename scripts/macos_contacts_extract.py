@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract complete public macOS Contacts data into ignored private outputs."""
+"""Project staged macOS Contacts vCards into ignored private outputs."""
 
 from __future__ import annotations
 
@@ -47,18 +47,72 @@ DEFAULT_INDEX_OUTPUT = Path(
 DEFAULT_STATE_OUTPUT = Path(
     "working/context/macos-contacts-extraction.json"
 )
+DEFAULT_FRAMEWORK_OUTPUT = Path(
+    "working/context/macos-contacts-framework-enrichment.ndjson.gz"
+)
 DEFAULT_VCARD_ASSETS = DEFAULT_SOURCE_ROOT / "extracted-vcards"
 DEFAULT_IMAGE_ASSETS = DEFAULT_SOURCE_ROOT / "extracted-images"
 SWIFT_HELPER = Path("scripts/macos_contacts_export.swift")
-SWIFT_INFO_PLIST = Path("scripts/macos_contacts_export_info.plist")
-SWIFT_ENTITLEMENTS = Path(
-    "scripts/macos_contacts_export_entitlements.plist"
-)
 GENERATED_DIRECTORY_NAMES = {"extracted-vcards", "extracted-images"}
 VCARD_BLOCK_RE = re.compile(
     rb"BEGIN:VCARD(?:\r\n|\n|\r).*?END:VCARD(?:\r\n|\n|\r|$)",
     re.IGNORECASE | re.DOTALL,
 )
+PARSER_SCHEMA_VERSION = 2
+STANDARD_VCARD_PROPERTIES = {
+    "ADR",
+    "ANNIVERSARY",
+    "BDAY",
+    "BEGIN",
+    "CATEGORIES",
+    "EMAIL",
+    "END",
+    "FN",
+    "GENDER",
+    "IMPP",
+    "KIND",
+    "LANG",
+    "LOGO",
+    "N",
+    "NICKNAME",
+    "NOTE",
+    "ORG",
+    "PHOTO",
+    "PRODID",
+    "RELATED",
+    "REV",
+    "ROLE",
+    "SOUND",
+    "SOURCE",
+    "TEL",
+    "TITLE",
+    "TZ",
+    "UID",
+    "URL",
+    "VERSION",
+    "XML",
+}
+GOVERNANCE = {
+    "canonicalSource": "staged-macos-vcard",
+    "preservationSources": [
+        "staged-macos-contacts-archive",
+        "staged-macos-raw-addressbook",
+    ],
+    "frameworkRole": "optional-enrichment",
+    "automaticMatchRule": "exact-unique-normalized-phone-or-email",
+    "ambiguousMatchPolicy": "human-review",
+    "noExactMatchPolicy": "remain-unmatched",
+    "manualOverridePrecedence": True,
+    "manualDecisionsSilentlyOverwritten": False,
+    "contactCardCoMembershipHistoricalOwnershipClaimed": False,
+    "relationshipMeaningClaimed": False,
+    "fuzzyMatching": False,
+    "suffixOnlyPhoneMatching": False,
+    "nameBasedMatching": False,
+    "messageFrequencyInference": False,
+    "automaticCrossSourcePersonMerge": False,
+    "rerunBinding": "input-hashes-parser-version-rules-and-generated-timestamp",
+}
 
 
 def utc_now() -> datetime:
@@ -427,6 +481,54 @@ def private_asset_reference(
     }
 
 
+def vcard_unescape(value: str) -> str:
+    result = []
+    index = 0
+    while index < len(value):
+        if value[index] != "\\" or index + 1 >= len(value):
+            result.append(value[index])
+            index += 1
+            continue
+        escaped = value[index + 1]
+        result.append("\n" if escaped in {"n", "N"} else escaped)
+        index += 2
+    return "".join(result)
+
+
+def split_vcard_value(value: str, separator: str) -> list[str]:
+    result = []
+    current = []
+    escaped = False
+    for character in value:
+        if escaped:
+            current.extend(("\\", character))
+            escaped = False
+        elif character == "\\":
+            escaped = True
+        elif character == separator:
+            result.append(vcard_unescape("".join(current)))
+            current = []
+        else:
+            current.append(character)
+    if escaped:
+        current.append("\\")
+    result.append(vcard_unescape("".join(current)))
+    return result
+
+
+def parameter_values(
+    parameters: list[dict[str, object]],
+    name: str,
+) -> list[str]:
+    result = []
+    for parameter in parameters:
+        if str(parameter["name"]).upper() == name.upper():
+            values = parameter.get("values", [])
+            if isinstance(values, list):
+                result.extend(str(value) for value in values)
+    return result
+
+
 def parse_staged_vcards(
     path: Path,
     vcard_directory: Path,
@@ -434,22 +536,56 @@ def parse_staged_vcards(
 ) -> tuple[list[dict[str, object]], dict[str, object]]:
     source = path.read_bytes()
     blocks = VCARD_BLOCK_RE.findall(source)
+    if not blocks:
+        raise ValueError("The staged aggregate vCard contains no complete cards.")
+    remainder = VCARD_BLOCK_RE.sub(b"", source).strip(b"\xef\xbb\xbf \t\r\n")
+    if remainder:
+        raise ValueError(
+            "The staged aggregate vCard contains meaningful bytes outside complete cards."
+        )
+    source_file_sha256 = sha256_bytes(source)
     rows = []
     property_counts: Counter[str] = Counter()
     version_counts: Counter[str] = Counter()
     warning_count = 0
     embedded_images = 0
     uri_images = 0
+    unknown_property_count = 0
+    apple_property_count = 0
     for card_ordinal, block in enumerate(blocks, 1):
-        opaque_id = f"StagedVCard-{card_ordinal:06d}"
+        card_sha256 = sha256_bytes(block)
+        unfolded_lines = unfold_vcard_lines(block)
+        explicit_identity = ""
+        for line in unfolded_lines:
+            if b":" not in line:
+                continue
+            raw_head, raw_value = line.split(b":", 1)
+            head_parts = raw_head.split(b";")
+            property_name = (
+                head_parts[0].decode("latin-1").rsplit(".", 1)[-1].upper()
+            )
+            if property_name not in {"UID", "X-ABUID"}:
+                continue
+            value, _warnings = decode_vcard_text(
+                raw_value,
+                parse_parameters(head_parts[1:]),
+            )
+            if normalize_text(value):
+                explicit_identity = normalize_text(value)
+                break
+        identity_digest = (
+            sha256_bytes(
+                f"explicit:{explicit_identity}".encode("utf-8")
+            )
+            if explicit_identity
+            else card_sha256
+        )
+        opaque_id = f"MacVCard-{identity_digest[:16]}-{card_ordinal:06d}"
         vcard_path = vcard_directory / f"{opaque_id}.vcf"
         vcard_path.write_bytes(block)
         os.chmod(vcard_path, 0o600)
         properties = []
-        for property_ordinal, line in enumerate(
-            unfold_vcard_lines(block),
-            1,
-        ):
+        for property_ordinal, line in enumerate(unfolded_lines, 1):
             if b":" not in line:
                 properties.append(
                     {
@@ -470,16 +606,24 @@ def parse_staged_vcards(
             name_upper = name.upper()
             parameters = parse_parameters(head_parts[1:])
             property_counts[name_upper] += 1
+            unknown_property_count += int(
+                name_upper not in STANDARD_VCARD_PROPERTIES
+                and not name_upper.startswith("X-")
+            )
+            apple_property_count += int(name_upper.startswith("X-"))
             decoded, warnings = decode_vcard_text(raw_value, parameters)
             warning_count += len(warnings)
             row: dict[str, object] = {
                 "order": property_ordinal,
                 "group": group,
                 "name": name,
+                "normalizedName": name_upper,
                 "parameters": parameters,
                 "rawHead": raw_head.decode("latin-1"),
                 "rawValue": raw_value.decode("latin-1"),
                 "decodedText": decoded,
+                "decodedValue": vcard_unescape(decoded),
+                "typeLabels": parameter_values(parameters, "TYPE"),
                 "warnings": warnings,
                 "parseStatus": "complete",
             }
@@ -508,6 +652,8 @@ def parse_staged_vcards(
                             "byteSize": len(image),
                             "sha256": sha256_bytes(image),
                             "mediaType": media_type,
+                            "sourceCardOrdinal": card_ordinal,
+                            "sourcePropertyOrdinal": property_ordinal,
                         }
                         embedded_images += 1
                     except (ValueError, base64.binascii.Error):
@@ -517,11 +663,34 @@ def parse_staged_vcards(
                     row["uriValueRetainedWithoutFetch"] = decoded
                     uri_images += 1
             properties.append(row)
+        group_labels = {
+            str(row["group"]): str(row["decodedValue"])
+            for row in properties
+            if row.get("normalizedName") == "X-ABLABEL"
+            and row.get("group")
+            and row.get("decodedValue")
+        }
+        for row in properties:
+            group = str(row.get("group") or "")
+            custom_label = group_labels.get(group, "")
+            row["appleCustomLabel"] = custom_label
+            type_labels = row.get("typeLabels", [])
+            row["userFacingLabel"] = (
+                custom_label
+                or (
+                    str(type_labels[0])
+                    if isinstance(type_labels, list) and type_labels
+                    else ""
+                )
+            )
         rows.append(
             {
-                "schemaVersion": 1,
+                "schemaVersion": PARSER_SCHEMA_VERSION,
                 "opaqueVCardId": opaque_id,
-                "sourceSha256": sha256_bytes(block),
+                "sourceKind": "staged-macos-vcard",
+                "sourceFileSha256": source_file_sha256,
+                "cardOrdinal": card_ordinal,
+                "cardSha256": card_sha256,
                 "sourceByteSize": len(block),
                 "repositoryRelativePrivateVCardPath":
                     repository_display_path(vcard_path),
@@ -536,10 +705,360 @@ def parse_staged_vcards(
         "versionCounts": dict(sorted(version_counts.items())),
         "embeddedImageCount": embedded_images,
         "uriImageCount": uri_images,
+        "unknownPropertyCount": unknown_property_count,
+        "appleSpecificPropertyCount": apple_property_count,
         "warningCount": warning_count,
-        "unparsedByteCount": (
-            len(source) - sum(len(block) for block in blocks)
+        "unparsedMeaningfulByteCount": len(remainder),
+        "sourceFileSha256": source_file_sha256,
+    }
+
+
+def property_occurrence(
+    row: dict[str, object],
+) -> dict[str, object]:
+    return {
+        "propertyName": row.get("normalizedName"),
+        "propertyOrdinal": row.get("order"),
+        "group": row.get("group", ""),
+        "parameters": row.get("parameters", []),
+        "rawValue": row.get("rawValue", ""),
+        "decodedValue": row.get("decodedValue", ""),
+        "typeLabels": row.get("typeLabels", []),
+        "appleCustomLabel": row.get("appleCustomLabel", ""),
+        "label": row.get("userFacingLabel", ""),
+        "warnings": row.get("warnings", []),
+    }
+
+
+def properties_named(
+    card: dict[str, object],
+    *names: str,
+) -> list[dict[str, object]]:
+    wanted = {name.upper() for name in names}
+    return [
+        row
+        for row in card["properties"]
+        if isinstance(row, dict)
+        and row.get("normalizedName") in wanted
+        and row.get("parseStatus") == "complete"
+    ]
+
+
+def first_decoded(
+    card: dict[str, object],
+    *names: str,
+) -> str:
+    for row in properties_named(card, *names):
+        value = normalize_text(row.get("decodedValue"))
+        if value:
+            return value
+    return ""
+
+
+def communication_occurrence(
+    row: dict[str, object],
+    contact_id: str,
+    kind: str,
+) -> dict[str, object]:
+    raw_value = str(row.get("decodedValue") or "")
+    result = {
+        **property_occurrence(row),
+        "sourceContactRecordId": contact_id,
+        "rawValue": raw_value,
+    }
+    if kind == "email":
+        key = normalize_email(raw_value)
+        result["normalizedComparisonKey"] = key
+        result["normalizationRule"] = (
+            "trim-unicode-nfc-lowercase-exact"
+        )
+    else:
+        key = normalize_phone(raw_value)
+        result["normalizedComparisonKey"] = key
+        result["comparisonKeys"] = phone_comparison_keys(raw_value)
+        result["normalizationRule"] = (
+            "presentation-punctuation-removed-exact-digits-with-explicit-us-plus-one-equivalence"
+        )
+    return result
+
+
+def project_vcard_contact(
+    card: dict[str, object],
+    raw_stream_path: Path,
+    generated_at: str,
+) -> dict[str, object]:
+    contact_id = str(card["opaqueVCardId"])
+    explicit_identifiers = [
+        {
+            "propertyName": row["normalizedName"],
+            "propertyOrdinal": row["order"],
+            "value": row["decodedValue"],
+        }
+        for row in properties_named(card, "UID", "X-ABUID")
+        if normalize_text(row.get("decodedValue"))
+    ]
+    names = properties_named(card, "N")
+    name_components = (
+        split_vcard_value(str(names[0]["decodedValue"]), ";")
+        if names
+        else []
+    )
+    while len(name_components) < 5:
+        name_components.append("")
+    display_label = first_decoded(card, "FN")
+    organization_value = first_decoded(card, "ORG")
+    if not display_label:
+        display_label = normalize_text(
+            " ".join(
+                part
+                for part in (
+                    name_components[3],
+                    name_components[1],
+                    name_components[2],
+                    name_components[0],
+                    name_components[4],
+                )
+                if part
+            )
+        ) or split_vcard_value(organization_value, ";")[0]
+
+    phones = [
+        communication_occurrence(row, contact_id, "phone")
+        for row in properties_named(card, "TEL")
+    ]
+    emails = [
+        communication_occurrence(row, contact_id, "email")
+        for row in properties_named(card, "EMAIL")
+    ]
+
+    addresses = []
+    for row in properties_named(card, "ADR"):
+        parts = split_vcard_value(str(row["decodedValue"]), ";")
+        while len(parts) < 7:
+            parts.append("")
+        addresses.append(
+            {
+                **property_occurrence(row),
+                "poBox": parts[0],
+                "extendedAddress": parts[1],
+                "street": parts[2],
+                "locality": parts[3],
+                "region": parts[4],
+                "postalCode": parts[5],
+                "country": parts[6],
+            }
+        )
+
+    organizations = []
+    for row in properties_named(card, "ORG"):
+        organizations.append(
+            {
+                **property_occurrence(row),
+                "components": split_vcard_value(
+                    str(row["decodedValue"]), ";"
+                ),
+            }
+        )
+
+    categories = [
+        {
+            **property_occurrence(row),
+            "values": split_vcard_value(
+                str(row["decodedValue"]), ","
+            ),
+        }
+        for row in properties_named(card, "CATEGORIES")
+    ]
+    date_names = {
+        "BDAY",
+        "ANNIVERSARY",
+        "X-ABDATE",
+        "X-ANNIVERSARY",
+    }
+    dates = [
+        property_occurrence(row)
+        for row in card["properties"]
+        if isinstance(row, dict)
+        and (
+            row.get("normalizedName") in date_names
+            or (
+                row.get("normalizedName", "").startswith("X-")
+                and "DATE" in str(row.get("normalizedName"))
+            )
+        )
+    ]
+    social = [
+        property_occurrence(row)
+        for row in card["properties"]
+        if isinstance(row, dict)
+        and (
+            row.get("normalizedName") == "X-SOCIALPROFILE"
+            or "SOCIAL" in str(row.get("normalizedName", ""))
+        )
+    ]
+    images = [
+        {
+            **dict(row["binaryReference"]),
+            "sourceContactRecordId": contact_id,
+            "sourcePropertyName": row["normalizedName"],
+            "sourcePropertyOrdinal": row["order"],
+        }
+        for row in properties_named(card, "PHOTO")
+        if isinstance(row.get("binaryReference"), dict)
+    ]
+    image_uris = [
+        {
+            **property_occurrence(row),
+            "uriRetainedWithoutFetch": row[
+                "uriValueRetainedWithoutFetch"
+            ],
+        }
+        for row in properties_named(card, "PHOTO")
+        if row.get("uriValueRetainedWithoutFetch")
+    ]
+    projected_names = {
+        "formattedName": display_label,
+        "familyName": name_components[0],
+        "givenName": name_components[1],
+        "additionalNames": name_components[2],
+        "honorificPrefixes": name_components[3],
+        "honorificSuffixes": name_components[4],
+        "nicknameOccurrences": [
+            property_occurrence(row)
+            for row in properties_named(card, "NICKNAME")
+        ],
+        "phoneticOccurrences": [
+            property_occurrence(row)
+            for row in card["properties"]
+            if isinstance(row, dict)
+            and "PHONETIC" in str(row.get("normalizedName", ""))
+        ],
+    }
+    projected_property_names = {
+        "ADR",
+        "ANNIVERSARY",
+        "BDAY",
+        "CATEGORIES",
+        "EMAIL",
+        "FN",
+        "IMPP",
+        "N",
+        "NICKNAME",
+        "NOTE",
+        "ORG",
+        "PHOTO",
+        "RELATED",
+        "REV",
+        "ROLE",
+        "TEL",
+        "TITLE",
+        "UID",
+        "URL",
+        "VERSION",
+        "X-ABDATE",
+        "X-ABLABEL",
+        "X-ABUID",
+        "X-ANNIVERSARY",
+        "X-SOCIALPROFILE",
+    }
+    property_references = [
+        {
+            "propertyName": row.get("normalizedName"),
+            "propertyOrdinal": row.get("order"),
+            "group": row.get("group", ""),
+            "projectionStatus": (
+                "projected"
+                if row.get("normalizedName") in projected_property_names
+                or "PHONETIC" in str(row.get("normalizedName", ""))
+                else "raw-only"
+            ),
+        }
+        for row in card["properties"]
+        if isinstance(row, dict)
+    ]
+    versions = properties_named(card, "VERSION")
+    return {
+        "schemaVersion": PARSER_SCHEMA_VERSION,
+        "recordKind": "canonical-vcard-contact",
+        "canonicalView": "vcard",
+        "opaqueRecordId": contact_id,
+        "displayLabel": display_label,
+        "contactType": (
+            "organization"
+            if organization_value
+            and not any(name_components)
+            else "person-or-unspecified"
         ),
+        "names": projected_names,
+        "organizations": organizations,
+        "titles": [
+            property_occurrence(row)
+            for row in properties_named(card, "TITLE")
+        ],
+        "roles": [
+            property_occurrence(row)
+            for row in properties_named(card, "ROLE")
+        ],
+        "phoneNumbers": phones,
+        "emailAddresses": emails,
+        "postalAddresses": addresses,
+        "urlAddresses": [
+            property_occurrence(row)
+            for row in properties_named(card, "URL")
+        ],
+        "dates": dates,
+        "notes": [
+            property_occurrence(row)
+            for row in properties_named(card, "NOTE")
+        ],
+        "categories": categories,
+        "contactRelations": [
+            property_occurrence(row)
+            for row in properties_named(card, "RELATED")
+        ],
+        "instantMessageAddresses": [
+            property_occurrence(row)
+            for row in properties_named(card, "IMPP")
+        ],
+        "socialProfiles": social,
+        "imageReferences": images,
+        "imageUriReferences": image_uris,
+        "revisionOccurrences": [
+            property_occurrence(row)
+            for row in properties_named(card, "REV")
+        ],
+        "explicitSourceIdentifiers": explicit_identifiers,
+        "propertyOccurrenceReferences": property_references,
+        "rawOnlyPropertyOccurrenceCount": sum(
+            row["projectionStatus"] == "raw-only"
+            for row in property_references
+        ),
+        "warnings": [
+            warning
+            for row in card["properties"]
+            if isinstance(row, dict)
+            for warning in row.get("warnings", [])
+        ],
+        "provenance": {
+            "sourceKind": "staged-macos-vcard",
+            "sourceFileSha256": card["sourceFileSha256"],
+            "cardOrdinal": card["cardOrdinal"],
+            "cardSha256": card["cardSha256"],
+            "vcardVersion": (
+                versions[0]["decodedValue"] if versions else ""
+            ),
+            "explicitSourceIdentifiers": explicit_identifiers,
+            "rawPropertyReference": (
+                f"{repository_display_path(raw_stream_path)}"
+                f"#{card['opaqueVCardId']}"
+            ),
+            "privateVCardReference": card[
+                "repositoryRelativePrivateVCardPath"
+            ],
+            "extractionMethod": "standard-library-vcard-parser",
+            "parserSchemaVersion": PARSER_SCHEMA_VERSION,
+            "extractedAt": generated_at,
+        },
     }
 
 
@@ -658,31 +1177,25 @@ def publish_asset_directory(temporary: Path, final_path: Path) -> None:
 
 
 def build_handle_index(
-    unified: list[dict[str, object]],
-    raw: list[dict[str, object]],
+    contacts: list[dict[str, object]],
     generated_at: str,
-    summary: dict[str, object],
+    source_file_sha256: str,
 ) -> dict[str, object]:
     entries: dict[str, dict[str, object]] = {}
-    raw_ids_by_key: dict[str, set[str]] = defaultdict(set)
-    for record in raw:
-        raw_id = str(record["opaqueRecordId"])
-        for row in record.get("emailAddresses", []):
-            key = row.get("normalizedComparisonKey")
-            if key:
-                raw_ids_by_key[f"email:{key}"].add(raw_id)
-        for row in record.get("phoneNumbers", []):
-            for key in row.get("comparisonKeys", {}):
-                raw_ids_by_key[f"phone:{key}"].add(raw_id)
-    for record in unified:
+    for record in contacts:
         contact_id = str(record["opaqueRecordId"])
         candidate = {
+            "canonicalContactId": contact_id,
             "unifiedContactId": contact_id,
             "displayLabel": record.get("displayLabel", ""),
-            "frameworkIdentifier": record.get("frameworkIdentifier", ""),
-            "containerIdentifiers": record.get("containerIdentifiers", []),
             "allEmailAddresses": record.get("emailAddresses", []),
             "allPhoneNumbers": record.get("phoneNumbers", []),
+            "sourceProvenance": {
+                "sourceKind": "staged-macos-vcard",
+                "sourceFileSha256": source_file_sha256,
+                "cardOrdinal": record["provenance"]["cardOrdinal"],
+                "cardSha256": record["provenance"]["cardSha256"],
+            },
         }
         occurrences: dict[str, list[dict[str, object]]] = defaultdict(list)
         for row in record.get("emailAddresses", []):
@@ -700,8 +1213,8 @@ def build_handle_index(
                 {
                     "kind": key.split(":", 1)[0],
                     "comparisonKey": key.split(":", 1)[1],
+                    "sourceKind": "staged-macos-vcard",
                     "unifiedCandidates": [],
-                    "matchingRawContactIds": [],
                 },
             )
             entry["unifiedCandidates"].append(
@@ -713,22 +1226,31 @@ def build_handle_index(
     for key, entry in entries.items():
         candidates = entry["unifiedCandidates"]
         candidates.sort(
-            key=lambda row: str(row["unifiedContactId"])
-        )
-        entry["matchingRawContactIds"] = sorted(
-            raw_ids_by_key.get(key, set())
+            key=lambda row: str(row["canonicalContactId"])
         )
         entry["matchingUnifiedContactCount"] = len(candidates)
+        entry["matchingCanonicalContactCount"] = len(candidates)
+        entry["matchingOccurrenceCount"] = sum(
+            len(candidate["matchingOccurrences"])
+            for candidate in candidates
+        )
         entry["uniqueUnifiedContact"] = len(candidates) == 1
+        entry["uniqueCanonicalContact"] = len(candidates) == 1
         entry["ambiguityReasons"] = (
-            ["value-occurs-in-multiple-unified-contacts"]
+            ["exact-value-occurs-in-multiple-canonical-vcard-contacts"]
             if len(candidates) > 1
             else []
         )
     return {
-        "version": 1,
+        "version": 2,
         "privacy": "PRIVATE — ignored macOS Contact handle index",
         "generatedAt": generated_at,
+        "source": {
+            "sourceKind": "staged-macos-vcard",
+            "sourceFileSha256": source_file_sha256,
+            "extractionMethod": "standard-library-vcard-parser",
+            "parserSchemaVersion": PARSER_SCHEMA_VERSION,
+        },
         "normalization": {
             "email": "trim, Unicode NFC, lowercase, exact equality",
             "phone": (
@@ -739,16 +1261,17 @@ def build_handle_index(
             "fuzzyMatching": False,
         },
         "entries": dict(sorted(entries.items())),
-        "summary": summary,
+        "governance": dict(GOVERNANCE),
     }
 
 
 def extraction_summary(
-    framework: dict[str, object],
-    unified: list[dict[str, object]],
-    raw: list[dict[str, object]],
+    contacts: list[dict[str, object]],
     vcard_summary: dict[str, object],
     preservation: dict[str, object],
+    index: dict[str, object],
+    framework_enrichment: dict[str, object],
+    generated_at: str,
 ) -> dict[str, object]:
     repeated_fields = (
         "phoneNumbers",
@@ -763,74 +1286,75 @@ def extraction_summary(
     occurrence_counts = {
         field: sum(
             len(record.get(field, []))
-            for record in unified
+            for record in contacts
             if isinstance(record.get(field, []), list)
         )
         for field in repeated_fields
     }
     contacts_with = {
-        "phones": sum(bool(row.get("phoneNumbers")) for row in unified),
-        "emails": sum(bool(row.get("emailAddresses")) for row in unified),
-        "notes": sum(bool(row.get("note")) for row in unified),
-        "images": sum(bool(row.get("imageReferences")) for row in unified),
+        "phones": sum(bool(row.get("phoneNumbers")) for row in contacts),
+        "emails": sum(bool(row.get("emailAddresses")) for row in contacts),
+        "notes": sum(bool(row.get("notes")) for row in contacts),
+        "images": sum(bool(row.get("imageReferences")) for row in contacts),
         "addresses": sum(
-            bool(row.get("postalAddresses")) for row in unified
+            bool(row.get("postalAddresses")) for row in contacts
         ),
         "dates": sum(
             bool(row.get("dates"))
-            or bool(row.get("birthday"))
-            or bool(row.get("nonGregorianBirthday"))
-            for row in unified
+            for row in contacts
         ),
         "relations": sum(
-            bool(row.get("contactRelations")) for row in unified
+            bool(row.get("contactRelations")) for row in contacts
+        ),
+        "organizations": sum(
+            bool(row.get("organizations")) for row in contacts
         ),
         "socialProfiles": sum(
-            bool(row.get("socialProfiles")) for row in unified
+            bool(row.get("socialProfiles")) for row in contacts
         ),
         "instantMessageAddresses": sum(
-            bool(row.get("instantMessageAddresses")) for row in unified
+            bool(row.get("instantMessageAddresses")) for row in contacts
         ),
-        "urls": sum(bool(row.get("urlAddresses")) for row in unified),
+        "urls": sum(bool(row.get("urlAddresses")) for row in contacts),
     }
-    groups = framework["groups"]
-    assert isinstance(groups, list)
-    warnings = list(framework.get("warnings", []))
-    warnings.extend(
-        warning
-        for row in [*unified, *raw]
-        for warning in row.get("warnings", [])
-    )
+    entries = index["entries"]
+    phone_entries = [
+        row for row in entries.values() if row["kind"] == "phone"
+    ]
+    email_entries = [
+        row for row in entries.values() if row["kind"] == "email"
+    ]
+    all_entries = [*phone_entries, *email_entries]
     return {
-        "authorizationState": framework["authorizationState"],
-        "frameworkAvailable": framework["frameworkAvailable"],
-        "extractionTimestamp": framework.get("extractionTimestamp"),
-        "unifiedContactCount": len(unified),
-        "rawContactCount": len(raw),
-        "containerCount": len(framework["containers"]),
-        "groupCount": len(groups),
-        "groupMembershipCount": sum(
-            len(row.get("memberFrameworkIdentifiers", []))
-            for row in groups
-            if isinstance(row, dict)
-        ),
+        "canonicalSemanticSource": "staged-macos-vcard",
+        "extractionMethod": "standard-library-vcard-parser",
+        "parserSchemaVersion": PARSER_SCHEMA_VERSION,
+        "extractionTimestamp": generated_at,
+        "canonicalContactCount": len(contacts),
         "contactsWith": contacts_with,
         "occurrenceCounts": occurrence_counts,
-        "requestedPublicKeys": framework.get("requestedKeys", []),
-        "readablePublicKeys": framework.get("readableKeys", []),
-        "unavailablePublicKeys": framework.get("unavailableKeys", []),
-        "frameworkVCardExportCount": sum(
-            isinstance(row.get("vcardReference"), dict)
-            for row in [*unified, *raw]
+        "uniqueNormalizedPhoneKeyCount": len(phone_entries),
+        "uniqueNormalizedEmailKeyCount": len(email_entries),
+        "duplicateNormalizedIdentifierKeyCount": sum(
+            int(row["matchingOccurrenceCount"]) > 1
+            for row in all_entries
+        ),
+        "ambiguousNormalizedPhoneKeyCount": sum(
+            int(row["matchingCanonicalContactCount"]) > 1
+            for row in phone_entries
+        ),
+        "ambiguousNormalizedEmailKeyCount": sum(
+            int(row["matchingCanonicalContactCount"]) > 1
+            for row in email_entries
         ),
         "stagedVCard": vcard_summary,
         "preservationInputs": preservation,
-        "unifiedStagedVCardCountDifference": (
-            len(unified) - int(vcard_summary["cardCount"])
-        ),
-        "warningCount": len(warnings)
-        + int(vcard_summary["warningCount"]),
-        "rawToUnifiedLinkage": framework.get("rawToUnifiedLinkage"),
+        "warningCount": int(vcard_summary["warningCount"])
+        + sum(len(row.get("warnings", [])) for row in contacts),
+        "frameworkEnrichment": framework_enrichment,
+        "handleIndexReady": len(contacts)
+        == int(vcard_summary["cardCount"]),
+        "governance": dict(GOVERNANCE),
         "outlookGmailContactMatchingUsed": False,
     }
 
@@ -850,22 +1374,16 @@ def render_summary(
     lines = [
         "# macOS Contacts extraction summary",
         "",
-        "> PRIVATE — ignored local complete public Contacts extraction. Exact values identify Contact cards structurally; they do not establish relationship meaning or historical ownership.",
+        "> PRIVATE — ignored local VCF-first Contacts extraction. Exact values identify Contact cards structurally; they do not establish relationship meaning or historical ownership.",
         "",
-        "## Framework extraction",
+        "## Useful result",
         "",
-        f"- Authorization: {summary['authorizationState']}",
-        f"- Framework available: {str(summary['frameworkAvailable']).lower()}",
+        "- Canonical semantic source: staged all-contacts VCF",
         f"- Extraction time: {summary['extractionTimestamp']}",
-        f"- Unified contacts: {summary['unifiedContactCount']}",
-        f"- Raw/non-unified contacts: {summary['rawContactCount']}",
-        f"- Containers: {summary['containerCount']}",
-        f"- Groups/lists: {summary['groupCount']}",
-        f"- Group memberships: {summary['groupMembershipCount']}",
-        f"- Requested public keys: {len(summary['requestedPublicKeys'])}",
-        f"- Readable public keys: {len(summary['readablePublicKeys'])}",
-        f"- Unavailable public keys: {len(summary['unavailablePublicKeys'])}",
-        f"- Framework vCards preserved: {summary['frameworkVCardExportCount']}",
+        f"- vCard cards parsed: {summary['stagedVCard']['cardCount']}",
+        f"- Canonical contacts produced: {summary['canonicalContactCount']}",
+        f"- Handle index ready: {str(summary['handleIndexReady']).lower()}",
+        f"- Optional Contacts.framework enrichment: {summary['frameworkEnrichment']['status']}",
         f"- Warnings: {summary['warningCount']}",
         "",
         "## Field coverage",
@@ -879,14 +1397,22 @@ def render_summary(
     lines.extend(
         [
             "",
-            "## Staged vCard cross-check",
+            "### Exact identifier coverage",
             "",
-            f"- Cards: {summary['stagedVCard']['cardCount']}",
+            f"- Unique normalized phone keys: {summary['uniqueNormalizedPhoneKeyCount']}",
+            f"- Unique normalized email keys: {summary['uniqueNormalizedEmailKeyCount']}",
+            f"- Duplicate normalized identifier keys: {summary['duplicateNormalizedIdentifierKeyCount']}",
+            f"- Phone keys shared by multiple contacts: {summary['ambiguousNormalizedPhoneKeyCount']}",
+            f"- Email keys shared by multiple contacts: {summary['ambiguousNormalizedEmailKeyCount']}",
+            "",
+            "## Lossless vCard layer",
+            "",
             f"- Versions: {json.dumps(summary['stagedVCard']['versionCounts'], sort_keys=True)}",
             f"- Property occurrences: {summary['stagedVCard']['propertyOccurrenceCount']}",
+            f"- Unknown property occurrences: {summary['stagedVCard']['unknownPropertyCount']}",
+            f"- Apple-specific property occurrences: {summary['stagedVCard']['appleSpecificPropertyCount']}",
             f"- Embedded images preserved: {summary['stagedVCard']['embeddedImageCount']}",
             f"- URI images retained without fetching: {summary['stagedVCard']['uriImageCount']}",
-            f"- Unified/framework minus staged-card count: {summary['unifiedStagedVCardCountDifference']}",
             "",
             "## Archive and raw snapshot structure",
             "",
@@ -901,6 +1427,14 @@ def render_summary(
             f"- Raw root/per-source databases: {raw_structure['topLevelDatabaseCount']} / {raw_structure['perSourceDatabaseCount']}",
             "- Archive and raw-copy counts are overlapping preservation views and are not added.",
             "- Undocumented SQLite tables are not the semantic extraction contract.",
+            "",
+            "## Governance",
+            "",
+            "- The staged VCF is canonical for this pass.",
+            "- The Contacts archive and raw AddressBook are preservation-only.",
+            "- Contacts.framework is optional enrichment.",
+            "- Exact unique normalized phone/email equality may map one handle automatically; collisions require human review.",
+            "- Manual decisions take precedence. No fuzzy, suffix-only, name, or frequency matching is allowed.",
             "",
             "## Private outputs",
             "",
@@ -920,57 +1454,12 @@ def run_swift_export(
             "Contacts.framework is unavailable because this is not macOS."
         )
     cache = output_directory / "swift-module-cache"
-    app = output_directory / "MailArchiveContactsExport.app"
-    contents = app / "Contents"
-    executable_directory = contents / "MacOS"
-    executable_directory.mkdir(parents=True)
-    executable = executable_directory / "macos-contacts-export"
-    shutil.copyfile(SWIFT_INFO_PLIST, contents / "Info.plist")
-    compile_command = [
+    command = [
         "xcrun",
-        "swiftc",
+        "swift",
         "-module-cache-path",
         str(cache),
-        "-o",
-        str(executable),
         str(SWIFT_HELPER),
-        "-Xlinker",
-        "-sectcreate",
-        "-Xlinker",
-        "__TEXT",
-        "-Xlinker",
-        "__info_plist",
-        "-Xlinker",
-        str(SWIFT_INFO_PLIST),
-    ]
-    compiled = subprocess.run(
-        compile_command,
-        text=True,
-        capture_output=True,
-        check=False,
-        timeout=300,
-    )
-    if compiled.returncode != 0:
-        raise RuntimeError("Contacts framework helper compilation failed.")
-    signed = subprocess.run(
-        [
-            "codesign",
-            "--force",
-            "--sign",
-            "-",
-            "--entitlements",
-            str(SWIFT_ENTITLEMENTS),
-            str(app),
-        ],
-        text=True,
-        capture_output=True,
-        check=False,
-        timeout=60,
-    )
-    if signed.returncode != 0:
-        raise RuntimeError("Contacts framework helper signing failed.")
-    command = [
-        str(executable),
         "--output",
         str(output_directory),
     ]
@@ -994,8 +1483,9 @@ def extract(
     state_output: Path,
     vcard_assets: Path,
     image_assets: Path,
+    framework_output: Path = DEFAULT_FRAMEWORK_OUTPUT,
+    framework_enrichment: bool = False,
     framework_export_path: Path | None = None,
-    request_access: bool = True,
     now: datetime | None = None,
 ) -> dict[str, object]:
     generated_at = iso_timestamp(now)
@@ -1004,127 +1494,251 @@ def extract(
     temporary_vcards = prepare_asset_directory(vcard_assets)
     temporary_images = prepare_asset_directory(image_assets)
     try:
-        with tempfile.TemporaryDirectory(
-            prefix="macos-contacts-framework-"
-        ) as framework_directory_name:
-            framework_directory = Path(framework_directory_name)
-            if framework_export_path is None:
-                result = run_swift_export(
-                    framework_directory,
-                    request_access,
-                )
-                framework_path = (
-                    framework_directory / "framework-export.json"
-                )
-                if not framework_path.is_file():
-                    raise RuntimeError(
-                        "Contacts framework helper did not produce an export."
-                    )
-            else:
-                framework_path = framework_export_path
-                fixture_assets = framework_export_path.parent
-                for directory_name in ("vcards", "images"):
-                    source = fixture_assets / directory_name
-                    destination = framework_directory / directory_name
-                    if source.is_dir():
-                        shutil.copytree(source, destination)
-                shutil.copyfile(
-                    framework_export_path,
-                    framework_directory / "framework-export.json",
-                )
-                framework_path = (
-                    framework_directory / "framework-export.json"
-                )
-                result = subprocess.CompletedProcess([], 0, "", "")
-            framework = load_framework_export(framework_path)
-            if framework.get("authorizationState") != "authorized":
-                raise RuntimeError(
-                    "Contacts framework authorization is incomplete: "
-                    f"{framework.get('authorizationState', 'unknown')}."
-                )
-            if result.returncode != 0:
-                raise RuntimeError(
-                    "Contacts framework extraction did not complete."
-                )
-            raw_vcard_rows, vcard_summary = parse_staged_vcards(
-                inputs["aggregateVCard"],
-                temporary_vcards,
-                temporary_images,
-            )
-            unified = [
-                normalize_framework_record(
-                    row,
-                    framework_directory,
-                    temporary_vcards,
-                    temporary_images,
-                )
-                for row in framework["unifiedContacts"]
-            ]
-            raw = [
-                normalize_framework_record(
-                    row,
-                    framework_directory,
-                    temporary_vcards,
-                    temporary_images,
-                )
-                for row in framework["rawContacts"]
-            ]
-            summary = extraction_summary(
-                framework,
-                unified,
-                raw,
-                vcard_summary,
-                preservation,
-            )
-            index = build_handle_index(
-                unified,
-                raw,
-                generated_at,
-                summary,
-            )
-            paths = {
-                "canonical contact stream": contacts_output,
-                "raw vCard property stream": raw_vcard_output,
-                "handle index": index_output,
-                "extraction state": state_output,
-                "vCard assets": vcard_assets,
-                "image assets": image_assets,
-            }
-            state = {
-                "version": 1,
-                "privacy": "PRIVATE — ignored macOS Contacts extraction state",
-                "generatedAt": generated_at,
-                "summary": summary,
-                "outputs": {
-                    label: repository_display_path(path)
-                    for label, path in paths.items()
-                },
-            }
-            atomic_write_gzip_ndjson(
-                contacts_output,
-                [
-                    *(
-                        {**row, "canonicalView": "unified"}
-                        for row in unified
-                    ),
-                    *(
-                        {**row, "canonicalView": "raw"}
-                        for row in raw
-                    ),
-                ],
-            )
-            atomic_write_gzip_ndjson(
+        raw_vcard_rows, vcard_summary = parse_staged_vcards(
+            inputs["aggregateVCard"],
+            temporary_vcards,
+            temporary_images,
+        )
+        contacts = [
+            project_vcard_contact(
+                card,
                 raw_vcard_output,
-                raw_vcard_rows,
+                generated_at,
             )
-            atomic_write_json(index_output, index)
-            atomic_write_json(state_output, state)
-            atomic_write_text(
-                summary_output,
-                render_summary(summary, paths),
+            for card in raw_vcard_rows
+        ]
+        if len(contacts) != int(vcard_summary["cardCount"]):
+            raise RuntimeError(
+                "Canonical vCard contact count did not reconcile."
             )
+        index = build_handle_index(
+            contacts,
+            generated_at,
+            str(vcard_summary["sourceFileSha256"]),
+        )
+
+        enrichment_requested = (
+            framework_enrichment or framework_export_path is not None
+        )
+        framework_state: dict[str, object] = {
+            "requested": enrichment_requested,
+            "status": "not-requested",
+            "canonicalOutputsDependOnEnrichment": False,
+            "previousSuccessfulOutputPreserved": False,
+        }
+        framework_records: list[dict[str, object]] = []
+        if enrichment_requested:
+            framework_state["status"] = "failed"
+            with tempfile.TemporaryDirectory(
+                prefix="macos-contacts-framework-enrichment-"
+            ) as framework_directory_name:
+                framework_directory = Path(framework_directory_name)
+                try:
+                    if framework_export_path is None:
+                        result = run_swift_export(
+                            framework_directory,
+                            True,
+                        )
+                        framework_path = (
+                            framework_directory
+                            / "framework-export.json"
+                        )
+                    else:
+                        fixture_assets = framework_export_path.parent
+                        for directory_name in ("vcards", "images"):
+                            source = fixture_assets / directory_name
+                            destination = (
+                                framework_directory / directory_name
+                            )
+                            if source.is_dir():
+                                shutil.copytree(source, destination)
+                        shutil.copyfile(
+                            framework_export_path,
+                            framework_directory
+                            / "framework-export.json",
+                        )
+                        framework_path = (
+                            framework_directory
+                            / "framework-export.json"
+                        )
+                        result = subprocess.CompletedProcess(
+                            [], 0, "", ""
+                        )
+                    if not framework_path.is_file():
+                        raise RuntimeError(
+                            "Contacts framework helper produced no export."
+                        )
+                    framework = load_framework_export(framework_path)
+                    authorization = str(
+                        framework.get(
+                            "authorizationState", "unknown"
+                        )
+                    )
+                    framework_state["authorizationState"] = authorization
+                    if authorization != "authorized":
+                        framework_state["status"] = (
+                            authorization
+                            if authorization
+                            in {"denied", "restricted", "not-determined"}
+                            else "failed"
+                        )
+                    elif result.returncode != 0:
+                        framework_state["status"] = "failed"
+                    else:
+                        unified = [
+                            normalize_framework_record(
+                                row,
+                                framework_directory,
+                                temporary_vcards,
+                                temporary_images,
+                            )
+                            for row in framework["unifiedContacts"]
+                        ]
+                        raw = [
+                            normalize_framework_record(
+                                row,
+                                framework_directory,
+                                temporary_vcards,
+                                temporary_images,
+                            )
+                            for row in framework["rawContacts"]
+                        ]
+                        framework_records = [
+                            *(
+                                {
+                                    **row,
+                                    "recordKind":
+                                        "framework-enrichment-unified",
+                                }
+                                for row in unified
+                            ),
+                            *(
+                                {
+                                    **row,
+                                    "recordKind":
+                                        "framework-enrichment-raw",
+                                }
+                                for row in raw
+                            ),
+                        ]
+                        framework_state.update(
+                            {
+                                "status": "authorized-and-completed",
+                                "extractionTimestamp": framework.get(
+                                    "extractionTimestamp"
+                                ),
+                                "unifiedContactCount": len(unified),
+                                "rawContactCount": len(raw),
+                                "containerCount": len(
+                                    framework["containers"]
+                                ),
+                                "groupCount": len(
+                                    framework["groups"]
+                                ),
+                                "linkageToCanonicalVCard": (
+                                    "unresolved-unless-explicit-shared-identifiers-are-present"
+                                ),
+                            }
+                        )
+                except RuntimeError as error:
+                    framework_state["status"] = (
+                        "unavailable"
+                        if "unavailable" in str(error).lower()
+                        else "failed"
+                    )
+                    framework_state["failureClass"] = type(error).__name__
+                except (
+                    OSError,
+                    ValueError,
+                    subprocess.SubprocessError,
+                ) as error:
+                    framework_state["status"] = "failed"
+                    framework_state["failureClass"] = type(error).__name__
+            if (
+                framework_state["status"]
+                != "authorized-and-completed"
+                and framework_output.is_file()
+            ):
+                framework_state[
+                    "previousSuccessfulOutputPreserved"
+                ] = True
+
+        summary = extraction_summary(
+            contacts,
+            vcard_summary,
+            preservation,
+            index,
+            framework_state,
+            generated_at,
+        )
+        index["summary"] = {
+            "canonicalContactCount": len(contacts),
+            "handleIndexEntryCount": len(index["entries"]),
+            "uniqueNormalizedPhoneKeyCount":
+                summary["uniqueNormalizedPhoneKeyCount"],
+            "uniqueNormalizedEmailKeyCount":
+                summary["uniqueNormalizedEmailKeyCount"],
+            "ambiguousNormalizedPhoneKeyCount":
+                summary["ambiguousNormalizedPhoneKeyCount"],
+            "ambiguousNormalizedEmailKeyCount":
+                summary["ambiguousNormalizedEmailKeyCount"],
+            "ready": summary["handleIndexReady"],
+        }
+        paths = {
+            "canonical contact stream": contacts_output,
+            "raw vCard property stream": raw_vcard_output,
+            "handle index": index_output,
+            "extraction state": state_output,
+            "vCard assets": vcard_assets,
+            "image assets": image_assets,
+        }
+        if framework_state["status"] == "authorized-and-completed":
+            paths["framework enrichment stream"] = framework_output
+
         publish_asset_directory(temporary_vcards, vcard_assets)
         publish_asset_directory(temporary_images, image_assets)
+        atomic_write_gzip_ndjson(contacts_output, contacts)
+        atomic_write_gzip_ndjson(raw_vcard_output, raw_vcard_rows)
+        atomic_write_json(index_output, index)
+        if framework_state["status"] == "authorized-and-completed":
+            atomic_write_gzip_ndjson(
+                framework_output,
+                framework_records,
+            )
+        output_hashes = {
+            "canonicalContactStreamSha256": sha256_file(
+                contacts_output
+            ),
+            "rawVCardPropertyStreamSha256": sha256_file(
+                raw_vcard_output
+            ),
+            "handleIndexSha256": sha256_file(index_output),
+        }
+        state = {
+            "version": 2,
+            "privacy": "PRIVATE — ignored macOS Contacts extraction state",
+            "generatedAt": generated_at,
+            "canonicalSource": {
+                "sourceKind": "staged-macos-vcard",
+                "sha256": vcard_summary["sourceFileSha256"],
+                "cardCount": vcard_summary["cardCount"],
+                "extractionMethod": "standard-library-vcard-parser",
+                "parserSchemaVersion": PARSER_SCHEMA_VERSION,
+            },
+            "frameworkEnrichment": framework_state,
+            "governance": dict(GOVERNANCE),
+            "summary": summary,
+            "outputs": {
+                label: repository_display_path(path)
+                for label, path in paths.items()
+            },
+            "outputHashes": output_hashes,
+        }
+        atomic_write_json(state_output, state)
+        atomic_write_text(
+            summary_output,
+            render_summary(summary, paths),
+        )
         return state
     except Exception:
         if temporary_vcards.exists():
@@ -1143,7 +1757,7 @@ def aggregate_status(state_path: Path) -> dict[str, object]:
         ) from error
     if (
         not isinstance(value, dict)
-        or value.get("version") != 1
+        or value.get("version") != 2
         or not isinstance(value.get("summary"), dict)
     ):
         raise ValueError(
@@ -1157,26 +1771,30 @@ def aggregate_status(state_path: Path) -> dict[str, object]:
     ]
     raw_structure = preservation["rawAddressBook"]["databaseStructure"]
     return {
-        "authorizationState": summary["authorizationState"],
-        "frameworkAvailable": summary["frameworkAvailable"],
-        "unifiedContactCount": summary["unifiedContactCount"],
-        "rawContactCount": summary["rawContactCount"],
-        "containerCount": summary["containerCount"],
-        "groupCount": summary["groupCount"],
-        "groupMembershipCount": summary["groupMembershipCount"],
+        "canonicalSemanticSource":
+            summary["canonicalSemanticSource"],
+        "sourceFileSha256":
+            summary["stagedVCard"]["sourceFileSha256"],
+        "stagedVCardCount": summary["stagedVCard"]["cardCount"],
+        "canonicalContactCount": summary["canonicalContactCount"],
         "contactsWith": summary["contactsWith"],
         "occurrenceCounts": summary["occurrenceCounts"],
-        "requestedPublicKeyCount": len(
-            summary["requestedPublicKeys"]
-        ),
-        "readablePublicKeyCount": len(summary["readablePublicKeys"]),
-        "unavailablePublicKeyCount": len(
-            summary["unavailablePublicKeys"]
-        ),
-        "frameworkVCardExportCount": summary[
-            "frameworkVCardExportCount"
-        ],
-        "stagedVCardCount": summary["stagedVCard"]["cardCount"],
+        "uniqueNormalizedPhoneKeyCount":
+            summary["uniqueNormalizedPhoneKeyCount"],
+        "uniqueNormalizedEmailKeyCount":
+            summary["uniqueNormalizedEmailKeyCount"],
+        "duplicateNormalizedIdentifierKeyCount":
+            summary["duplicateNormalizedIdentifierKeyCount"],
+        "ambiguousNormalizedPhoneKeyCount":
+            summary["ambiguousNormalizedPhoneKeyCount"],
+        "ambiguousNormalizedEmailKeyCount":
+            summary["ambiguousNormalizedEmailKeyCount"],
+        "rawPropertyOccurrenceCount":
+            summary["stagedVCard"]["propertyOccurrenceCount"],
+        "unknownPropertyCount":
+            summary["stagedVCard"]["unknownPropertyCount"],
+        "appleSpecificPropertyCount":
+            summary["stagedVCard"]["appleSpecificPropertyCount"],
         "stagedVCardEmbeddedImageCount": summary["stagedVCard"][
             "embeddedImageCount"
         ],
@@ -1194,6 +1812,10 @@ def aggregate_status(state_path: Path) -> dict[str, object]:
         "rawCopyDatabaseTriplets": raw_structure[
             "completeDatabaseTripletCount"
         ],
+        "preservationViewsDoubleCounted": False,
+        "frameworkEnrichmentStatus":
+            summary["frameworkEnrichment"]["status"],
+        "handleIndexReady": summary["handleIndexReady"],
         "warningCount": summary["warningCount"],
         "outlookGmailContactMatchingUsed": False,
         "outputs": value["outputs"],
@@ -1230,6 +1852,19 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--vcard-assets", type=Path, default=DEFAULT_VCARD_ASSETS)
     parser.add_argument("--image-assets", type=Path, default=DEFAULT_IMAGE_ASSETS)
     parser.add_argument(
+        "--framework-output",
+        type=Path,
+        default=DEFAULT_FRAMEWORK_OUTPUT,
+    )
+    parser.add_argument(
+        "--framework-enrichment",
+        action="store_true",
+        help=(
+            "Explicitly request optional Contacts.framework enrichment; "
+            "the default VCF-first extraction never invokes it."
+        ),
+    )
+    parser.add_argument(
         "--framework-export",
         type=Path,
         help="Synthetic framework JSON used only by focused local tests.",
@@ -1257,7 +1892,9 @@ def main(arguments: Iterable[str] | None = None) -> int:
             options.state_output,
             options.vcard_assets,
             options.image_assets,
-            options.framework_export,
+            framework_output=options.framework_output,
+            framework_enrichment=options.framework_enrichment,
+            framework_export_path=options.framework_export,
         )
         status = aggregate_status(options.state_output)
         print(json.dumps(status, sort_keys=True))

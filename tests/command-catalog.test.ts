@@ -41,7 +41,7 @@ void test('package exposes the small canonical command surface', async () => {
 });
 
 void test('catalog is unique, complete, and points to existing entry points', async () => {
-  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 82);
+  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 81);
   assert.equal(
     new Set(MAIL_ARCHIVE_COMMANDS.map((entry) => entry.command)).size,
     MAIL_ARCHIVE_COMMANDS.length,
@@ -80,25 +80,6 @@ void test('human context interview is private, rerunnable, and archive-free', ()
   ]);
 });
 
-void test('relationship meaning trial is private, rerunnable, and archive-free', () => {
-  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
-    entry.command === 'questions relationship-meaning-trial');
-  assert.ok(command);
-  assert.equal(command.readsSourceArchives, false);
-  assert.equal(command.writesPrivateOutputs, true);
-  assert.equal(command.rerunnable, 'yes');
-  assert.deepEqual(command.steps, [{
-    runtime: 'node',
-    target: 'src/cli/analyze-relationship-meaning-trial.ts',
-    fixedArguments: [],
-    acceptsUserArguments: true,
-  }]);
-  assert.deepEqual(command.principalOutputs, [
-    'working/answers/relationship-meaning-trial/',
-    'working/review-packets/mail-analysis-private-relationship-meaning-trial-*.zip',
-  ]);
-});
-
 void test('iMessage inventory is private, rerunnable, and read-only source access', () => {
   const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
     entry.command === 'imessage inventory');
@@ -116,6 +97,53 @@ void test('iMessage inventory is private, rerunnable, and read-only source acces
     'working/context/imessage-inventory.json',
     'working/context/imessage-inventory-summary.md',
   ]);
+});
+
+void test('macOS Contacts extraction is VCF-first with optional framework enrichment', () => {
+  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
+    entry.command === 'contacts macos extract');
+  assert.ok(command);
+  assert.equal(command.readsSourceArchives, true);
+  assert.equal(command.writesPrivateOutputs, true);
+  assert.equal(command.rerunnable, 'yes');
+  assert.deepEqual(command.steps, [{
+    runtime: 'python3',
+    target: 'scripts/macos_contacts_extract.py',
+    fixedArguments: ['extract'],
+    acceptsUserArguments: true,
+  }]);
+  assert.match(command.purpose, /staged all-contacts VCF/u);
+  assert.equal(
+    command.requiredInputs.some((value) =>
+      /Authorized local macOS Contacts store/u.test(value)),
+    false,
+  );
+  assert.equal(
+    command.requiredInputs.some((value) =>
+      /--framework-enrichment/u.test(value)),
+    true,
+  );
+});
+
+void test('closed personal-analysis commands are absent while generic commands remain', () => {
+  assert.deepEqual(
+    MAIL_ARCHIVE_COMMANDS
+      .filter((entry) => entry.command.startsWith('questions '))
+      .map((entry) => entry.command),
+    ['questions corresponded-most'],
+  );
+  assert.deepEqual(
+    MAIL_ARCHIVE_COMMANDS
+      .filter((entry) => entry.command.startsWith('contacts '))
+      .map((entry) => entry.command),
+    ['contacts macos extract', 'contacts macos status'],
+  );
+  for (const command of [
+    'archive inventory',
+    'gmail takeout-inventory',
+    'imessage inventory',
+    'imessage match-contacts',
+  ]) assert.ok(MAIL_ARCHIVE_COMMANDS.some((entry) => entry.command === command));
 });
 
 void test('iMessage handle review is private, rerunnable, and human-confirmed', () => {

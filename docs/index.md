@@ -5,7 +5,6 @@ This page separates current operating guidance from project history.
 ## Start here
 
 - [Current state](current-state.md): what exists, what is ready, and what remains limited.
-- [Human questions](questions.md): the original questions and their analytical translations.
 - [Getting started](workflows/getting-started.md): setup, validation, and safe command discovery.
 - [Command reference](reference/commands.md): canonical commands, safety metadata, and old-script migration.
 - [Domain language](concepts/domain-language.md): precise terms and non-claims.

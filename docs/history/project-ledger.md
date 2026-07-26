@@ -1,6 +1,6 @@
 # Historical project ledger
 
-This completed chronological checklist is preserved for project history. It is not the current work list; use `TODO.md` for current tasks.
+This completed chronological checklist is preserved for project history. The paused/closed project has no current work list.
 
 ## Immediate experiment
 
@@ -56,7 +56,7 @@ This completed chronological checklist is preserved for project history. It is n
 - [x] Implement conservative reversible display-name normalization
 - [x] Preserve raw and normalized display names
 - [x] Prepare private identity review
-- [x] Manually select Jason-owned addresses
+- [x] Manually select archive-owner addresses
 - [x] Apply and validate `mail-identities.json`
 - [x] Recompute message direction without rereading the OLM
 - [x] Add fictional person-email map example

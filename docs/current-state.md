@@ -16,7 +16,8 @@ Private ignored outputs include:
 - masked HTML reports and explicitly allowlisted private review packets;
 - completion, decision-binding, input-contract, and run-state artifacts;
 - a read-only iMessage snapshot inventory and summary under `working/context/`.
-- a private complete public-field macOS Contacts export, preservation cross-check, exact handle index, and iMessage match result under `working/context/`.
+- a private VCF-derived macOS Contacts stream, preservation cross-check, exact handle index, and iMessage match result under `working/context/`.
+- historical ignored outputs from completed or removed experiments.
 
 These outputs remain under `working/`. Source archives and private configuration remain under `private-data/`. Neither directory belongs in repository-review ZIPs.
 
@@ -28,26 +29,19 @@ These outputs remain under `working/`. Source archives and private configuration
 - Ninety-one alias-signal groups remain unresolved fragmentation limitations. They do not create candidates, people, or merged totals.
 - Gmail and Outlook remain separate sources.
 
-## Analysis readiness
+## Project status
 
-The mailbox-analysis input contract is complete. Question 1 now has six rankings in integrated, Outlook-only, and Gmail-only views, plus a concise reviewed answer, masked appendices, and bounded private packet under `working/`. Four explicit human-reviewed merges apply only inside this answer; no global person map or mailbox-entity artifact was changed.
-
-The next deterministic questions are:
-
-1. observable fades, gaps, cliffs, and revivals, with archive-boundary cautions;
-2. Gmail changes from 2016 through 2019 using available mailbox, year, label, and direction evidence.
-
-Questions involving causal “why,” authored-text interpretation, canonical conversations, mood, health, relationships, or life events remain limited and require explicit safeguards. See the [questions charter](questions.md).
+The project is paused/closed and has no active roadmap. The retained code supports local technical extraction, reconciliation, aggregate analysis, and privacy-checked review. Historical ignored analyses may remain on the local machine, but person-specific analytical commands and tracked documentation have been removed.
 
 ## iMessage inventory boundary
 
-The local inventory exists and the current snapshot’s observed message dates span 2018–2026. It proves before/after SHA-256 stability for the database, WAL, and SHM while producing ignored outputs under `working/context/`. It does not establish person identity, iCloud completeness, deletion, or recoverability. The inventory itself does not map handles, and message-body import has not begun; attachment filenames are used only transiently for local presence and size checks, attachment contents are not opened, and names or paths are not persisted.
+The local inventory proves before/after SHA-256 stability for the database, WAL, and SHM while producing ignored outputs under `working/context/`. It does not establish person identity, iCloud completeness, deletion, or recoverability. The inventory itself does not map handles or select message bodies. Attachment filenames are used only transiently by inventory presence checks, attachment contents are not opened, and names or paths are not persisted.
 
 ## macOS Contacts and iMessage identity
 
-Mac Contacts is now the primary iMessage identity source. The local extractor preserves every readable public Contacts.framework field, unified and raw views, containers/groups, private images and vCards, plus structural manifests for the staged VCF, `.abbu`, and raw AddressBook preservation inputs. The preservation views are not double-counted.
+The staged all-contacts VCF is the canonical Mac Contacts source for the current iMessage closeout. The local extractor creates one semantic record per card while retaining every raw property, grouped label, private embedded image, source/card hash, and structural manifest for the overlapping `.abbu` and raw AddressBook preservation inputs. Contacts.framework is optional enrichment and is not required for matching.
 
-Exact normalized phone or email equality automatically identifies one unified Mac Contact card when the match is unique. Collisions and unmatched values remain exceptions; existing manual decisions take precedence. This does not prove relationship meaning, current ownership, or ownership at every historical date. Outlook/Gmail Contact matching is deliberately deferred. The workflow reads no message bodies or attachment data, performs no recovery, and makes no relationship interpretation.
+Exact normalized phone or email equality automatically identifies one canonical vCard Contact card when the match is unique. Collisions and unmatched values remain exceptions; existing manual decisions take precedence. Provenance and governance make the source and matching rule explicit. This does not prove relationship meaning, current ownership, or ownership at every historical date. The workflow reads no message bodies or attachment data, performs no recovery, and makes no relationship interpretation.
 
 ## What to run
 

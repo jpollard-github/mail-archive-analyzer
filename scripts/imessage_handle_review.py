@@ -823,7 +823,7 @@ def load_contact_matches(path: Path) -> list[dict[str, object]]:
         ) from error
     if (
         not isinstance(value, dict)
-        or value.get("version") != 1
+        or value.get("version") not in {1, 2}
         or not isinstance(value.get("matches"), list)
         or value.get("summary", {}).get("outlookGmailContactMatchingUsed")
         is not False
@@ -859,7 +859,10 @@ def load_contact_matches(path: Path) -> list[dict[str, object]]:
             candidates.append(
                 {
                     "source": "macOS Contacts",
-                    "recordId": candidate.get("unifiedContactId"),
+                    "recordId": (
+                        candidate.get("canonicalContactId")
+                        or candidate.get("unifiedContactId")
+                    ),
                     "displayName": candidate.get("displayLabel", ""),
                     "emailAddressKeys": sorted(
                         {email for email in emails if email is not None}

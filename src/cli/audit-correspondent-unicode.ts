@@ -7,7 +7,7 @@ const result = await auditCorrespondentUnicode(resolve('working/message-correspo
 const selectionPath = resolve('working/.unicode-source-selection.json');
 await writePrivateJson(selectionPath, result.suspiciousSelections);
 const sourceComparison = await new Promise<Record<string, number>>((accept, reject) => {
-  const process = spawn('python3', ['scripts/olm_unicode_probe.py', 'private-data/jason.olm', selectionPath], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const process = spawn('python3', ['scripts/olm_unicode_probe.py', 'private-data/archive.olm', selectionPath], { stdio: ['ignore', 'pipe', 'pipe'] });
   let stdout = ''; let stderr = '';
   process.stdout.setEncoding('utf8').on('data', (chunk: string) => { stdout += chunk; });
   process.stderr.setEncoding('utf8').on('data', (chunk: string) => { stderr += chunk; });

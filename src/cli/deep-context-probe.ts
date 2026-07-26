@@ -12,7 +12,7 @@ const force = process.argv.includes('--force');
 const runAdapter = async (): Promise<void> => new Promise((accept, reject) => {
   const child = spawn('python3', [
     'scripts/deep_context_adapter.py', 'probe',
-    '--olm', 'private-data/jason.olm',
+    '--olm', 'private-data/archive.olm',
     '--takeout-inventory', 'working/google-takeout-inventory.json',
     '--output-dir', 'working/deep-context/probes',
   ], { stdio: ['ignore', 'inherit', 'inherit'] });

@@ -15,7 +15,7 @@ type Configuration = {
 const configurations: Record<string, Configuration> = {
   'outlook-messages': {
     stageId: 'outlook-messages',
-    adapterArguments: ['outlook-messages', '--olm', 'private-data/jason.olm', '--base-index', 'working/message-correspondents-directed.ndjson', '--output-dir', 'working/deep-context/outlook'],
+    adapterArguments: ['outlook-messages', '--olm', 'private-data/archive.olm', '--base-index', 'working/message-correspondents-directed.ndjson', '--output-dir', 'working/deep-context/outlook'],
     inputPaths: [{ id: 'source-integrity', path: 'working/deep-context/resource-preflight.json' }, { id: 'probe-decision', path: 'working/deep-context/probes/probe-decision.json' }, { id: 'base-index', path: 'working/message-correspondents-directed.ndjson' }],
     outputPaths: ['message-index.ndjson', 'message-content.ndjson.gz', 'attachments.ndjson.gz', 'physical-attachment-index.ndjson.gz', 'attachment-reference-reconciliation.json', 'body-representation-audit.json', 'extraction-summary.json'].map((name) => `working/deep-context/outlook/${name}`),
     summaryPath: 'working/deep-context/outlook/extraction-summary.json',
@@ -31,7 +31,7 @@ const configurations: Record<string, Configuration> = {
   },
   'outlook-contacts': {
     stageId: 'outlook-contacts',
-    adapterArguments: ['outlook-contacts', '--olm', 'private-data/jason.olm', '--output-dir', 'working/deep-context/outlook'],
+    adapterArguments: ['outlook-contacts', '--olm', 'private-data/archive.olm', '--output-dir', 'working/deep-context/outlook'],
     inputPaths: [{ id: 'source-integrity', path: 'working/deep-context/resource-preflight.json' }, { id: 'probe-decision', path: 'working/deep-context/probes/probe-decision.json' }],
     outputPaths: ['contacts.ndjson.gz', 'contacts-summary.json', 'contact-field-coverage-audit.json'].map((name) => `working/deep-context/outlook/${name}`),
     summaryPath: 'working/deep-context/outlook/contacts-summary.json',
@@ -47,7 +47,7 @@ const configurations: Record<string, Configuration> = {
   },
   'outlook-calendar': {
     stageId: 'outlook-calendar',
-    adapterArguments: ['outlook-calendar', '--olm', 'private-data/jason.olm', '--output-dir', 'working/deep-context/outlook'],
+    adapterArguments: ['outlook-calendar', '--olm', 'private-data/archive.olm', '--output-dir', 'working/deep-context/outlook'],
     inputPaths: [{ id: 'source-integrity', path: 'working/deep-context/resource-preflight.json' }, { id: 'probe-decision', path: 'working/deep-context/probes/probe-decision.json' }],
     outputPaths: ['calendar-events.ndjson.gz', 'calendar-summary.json'].map((name) => `working/deep-context/outlook/${name}`),
     summaryPath: 'working/deep-context/outlook/calendar-summary.json',

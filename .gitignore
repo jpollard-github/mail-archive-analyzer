@@ -3,6 +3,7 @@ dist/
 coverage/
 repo-reviews/
 working/
+question-one/
 private-data/*
 !private-data/mail-identities.example.json
 !private-data/correspondent-aliases.example.json
