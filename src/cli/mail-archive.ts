@@ -16,12 +16,21 @@ if (arguments_.length === 0 || arguments_[0] === 'help') {
     console.log(renderCommandDetail(command));
   }
 } else {
-  const commandName = arguments_.slice(0, 2).join(' ');
-  const command = MAIL_ARCHIVE_COMMANDS.find((entry) => entry.command === commandName);
+  const command = [...MAIL_ARCHIVE_COMMANDS]
+    .sort(
+      (left, right) =>
+        right.command.split(' ').length - left.command.split(' ').length,
+    )
+    .find((entry) => {
+      const words = entry.command.split(' ');
+      return arguments_.slice(0, words.length).join(' ') === entry.command;
+    });
   if (!command) {
-    throw new Error(`Unknown command: ${commandName}. Run "npm run mail -- help".`);
+    throw new Error(
+      `Unknown command: ${arguments_.join(' ')}. Run "npm run mail -- help".`,
+    );
   }
-  const userArguments = arguments_.slice(2);
+  const userArguments = arguments_.slice(command.command.split(' ').length);
   for (const step of command.steps) {
     const runtime = step.runtime === 'node' ? process.execPath : 'python3';
     const runtimeArguments = [

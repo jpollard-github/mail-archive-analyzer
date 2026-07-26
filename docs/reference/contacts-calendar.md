@@ -1,5 +1,13 @@
 # Contacts and Calendar extraction
 
+## macOS Contacts for iMessage
+
+The macOS workflow uses public Contacts.framework as its canonical semantic source and privately exports all readable public fields, unified and non-unified views, containers, groups and memberships, images, and vCards. Public-key availability and omissions are explicit. The staged VCF, `.abbu`, and raw AddressBook directory are immutable preservation and cross-check inputs, not additional contact corpora. See [macOS Contacts extraction](../workflows/macos-contacts-extraction.md).
+
+The compact private handle index contains only phone/email matching evidence and Contact-card communication values. Exact unique equality may identify a unified Mac Contact card automatically for iMessage; collisions stay ambiguous. It does not establish natural-person identity, relationship meaning, current ownership, or historical ownership. Outlook and Gmail Contact matching is deliberately deferred from this workflow.
+
+## Outlook and Google sources
+
 Outlook Contacts XML and Google vCard members produce separate compressed streams. Outlook notes use the same representation classifier and safe HTML-to-text converter as message bodies. Google grouped properties such as `item1.EMAIL` are split into a group and base property; `item1.X-ABLABEL` is associated with the other properties in that group. Records retain nonempty aliases, all address/phone/URL occurrences, group and label evidence, preference parameters, organization fields, dates, categories, notes, and warnings. Photo fields record presence and declared metadata only; embedded or separate photo bytes are never decoded or persisted.
 
 Outlook Calendar XML and Google iCalendar members also remain separate. Outlook descriptions are representation-classified and safely converted. Organizers and attendees retain the raw private value, decoded display name, normalized `mailto:` address when valid, role, response state, and source parameters; none asserts a person. Events retain UID, title, start/end source values, timezone evidence, all-day status, location, description, response state, recurrence rules, recurrence IDs, explicit exception dates, cancellation/status evidence, categories, URLs, and warnings.

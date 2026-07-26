@@ -43,6 +43,17 @@ npm run mail -- report correspondents
 # Answer the completed first deterministic mailbox question
 npm run mail -- questions corresponded-most
 
+# Record private human context without reading archive data
+npm run mail -- context interview
+
+# Inventory a complete local Messages snapshot without selecting body columns
+npm run mail -- imessage inventory
+
+# Extract Mac Contacts, match exact iMessage handles, then review exceptions
+npm run mail -- contacts macos extract
+npm run mail -- imessage match-contacts
+npm run mail -- imessage review-handles
+
 # Export an explicitly selected private review profile
 npm run mail -- review private-analysis --profile <profile>
 
@@ -59,7 +70,7 @@ Commands marked `internal` or `historical` are retained for reproducibility, not
 - `src/analysis/`: correspondent-atlas and mailbox-analysis contract logic.
 - `src/reporting/`: masked private report rendering.
 - `src/cli/`: the command catalog, dispatcher, and existing focused entry points.
-- `scripts/`: the narrow Python streaming adapters and repository-review exporter.
+- `scripts/`: narrow standard-library Python adapters, the human-context interview, and repository-review tooling.
 - `tests/`: synthetic fixtures and privacy/contract tests only.
 - `docs/`: current guidance, workflows, references, and clearly separated history.
 - `private-data/`: ignored private source archives and configuration.

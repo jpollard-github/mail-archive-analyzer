@@ -1,4 +1,4 @@
-import { lstat } from 'node:fs/promises';
+import { lstat, readFile } from 'node:fs/promises';
 import { extname, isAbsolute, relative, resolve, sep } from 'node:path';
 
 const forbiddenDirectoryNames = new Set([
@@ -13,6 +13,14 @@ const safePrivateExamples = new Set([
   'private-data/person-email-map.example.json',
 ]);
 const localUntrackedReviewNotePattern = /^docs\/mail-archive-phase-[a-z0-9-]+\.md$/u;
+const ordinaryEmailPattern = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,63}(?![\p{L}\p{N}.-])/giu;
+const reservedEmailDomains = new Set([
+  'example.com',
+  'example.net',
+  'example.org',
+  'localhost',
+]);
+const reservedEmailSuffixes = ['.invalid', '.test', '.example', '.localhost'];
 
 export function isLocalUntrackedReviewNote(path: string): boolean {
   return localUntrackedReviewNotePattern.test(path);
@@ -31,6 +39,46 @@ export function assertSafeReviewPath(path: string): void {
   }
 }
 
+function isReservedEmailDomain(domain: string): boolean {
+  const normalized = domain.toLowerCase();
+  return reservedEmailDomains.has(normalized)
+    || reservedEmailSuffixes.some((suffix) => normalized.endsWith(suffix));
+}
+
+export function countRealisticEmailTokens(content: string): number {
+  let count = 0;
+  for (const match of content.matchAll(ordinaryEmailPattern)) {
+    const token = match[0];
+    const separator = token.lastIndexOf('@');
+    if (!isReservedEmailDomain(token.slice(separator + 1))) count += 1;
+  }
+  return count;
+}
+
+export function assertSafeReviewText(path: string, content: string): void {
+  const count = countRealisticEmailTokens(content);
+  if (count > 0) {
+    throw new Error(
+      `Repository-review text contains ${String(count)} realistic email token(s): ${path}`,
+    );
+  }
+}
+
+async function validateReviewFileContent(
+  absolutePath: string,
+  path: string,
+): Promise<void> {
+  const content = await readFile(absolutePath);
+  if (content.includes(0)) return;
+  let text: string;
+  try {
+    text = new TextDecoder('utf-8', { fatal: true }).decode(content);
+  } catch {
+    return;
+  }
+  assertSafeReviewText(path, text);
+}
+
 export async function validateReviewFiles(repositoryRoot: string, paths: readonly string[]): Promise<string[]> {
   const root = resolve(repositoryRoot);
   const uniquePaths = [...new Set(paths)].sort((left, right) => left.localeCompare(right));
@@ -41,6 +89,7 @@ export async function validateReviewFiles(repositoryRoot: string, paths: readonl
     if (relativePath.startsWith(`..${sep}`) || relativePath === '..' || isAbsolute(relativePath)) throw new Error(`Path escapes repository root: ${path}`);
     const metadata = await lstat(absolutePath);
     if (!metadata.isFile() || metadata.isSymbolicLink()) throw new Error(`Repository-review input must be a regular file: ${path}`);
+    await validateReviewFileContent(absolutePath, path);
   }
   return uniquePaths;
 }

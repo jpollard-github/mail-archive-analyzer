@@ -32,12 +32,12 @@ This should use existing derived data only. It does not require reopening the OL
 
 ## Explicit self-identity additions
 
-The user has confirmed:
+The user has confirmed these illustrative private self-identity additions:
 
-- `jason@arcadeghosts.org`
-- `hello@jasonpollard.com`
+- `primary-user@example.invalid`
+- `secondary-user@example.test`
 
-These should be added to the private authoritative self configuration in Phase 5B and audited against existing derived streams. The completed Phase 5A closeout remains a historical baseline rather than being rewritten.
+Equivalent real values belong only in the private authoritative self configuration in Phase 5B and should be audited against existing derived streams. The completed Phase 5A closeout remains a historical baseline rather than being rewritten.
 
 ## What Phase 5B should deliver
 

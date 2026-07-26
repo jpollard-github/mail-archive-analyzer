@@ -158,6 +158,90 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
     classification: 'historical',
   }),
 
+  define('context interview', 'Capture private human-supplied context for future interpretation without reading archive data.', [python('scripts/human_context_interview.py')], [], {
+    requiredInputs: ['Optional existing working/context/human-context.json'],
+    principalOutputs: [
+      'working/context/human-context.json',
+      'working/context/human-context-summary.md',
+    ],
+    readsSourceArchives: false,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
+  }),
+
+  define('contacts macos extract', 'Extract all readable public macOS Contacts fields and preserve staged vCards and local assets privately.', [python('scripts/macos_contacts_extract.py', ['extract'])], [], {
+    requiredInputs: [
+      'Authorized local macOS Contacts store',
+      'Staged aggregate VCF, .abbu package, and raw AddressBook directory under private-data/contacts/macos/',
+    ],
+    principalOutputs: [
+      'working/context/macos-contacts.ndjson.gz',
+      'working/context/macos-contacts-raw-vcard.ndjson.gz',
+      'working/context/macos-contact-handle-index.json',
+      'working/context/macos-contacts-summary.md',
+      'Private extracted vCards and images under private-data/contacts/macos/',
+    ],
+    readsSourceArchives: true,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
+  }),
+
+  define('contacts macos status', 'Print aggregate-only status for the completed private macOS Contacts extraction.', [python('scripts/macos_contacts_extract.py', ['status'])], [], {
+    requiredInputs: ['working/context/macos-contacts-extraction.json'],
+    principalOutputs: ['Aggregate diagnostics on stdout'],
+    readsSourceArchives: false,
+    writesPrivateOutputs: false,
+    rerunnable: 'yes',
+  }),
+
+  define('imessage inventory', 'Create a read-only aggregate inventory of a complete local macOS Messages snapshot without selecting body columns or opening attachment contents.', [python('scripts/imessage_inventory.py')], [], {
+    requiredInputs: [
+      'private-data/imessage/Messages/chat.db',
+      'Sibling chat.db-wal and chat.db-shm when present',
+      'private-data/imessage/Messages/Attachments/ for referenced-file presence and size checks',
+    ],
+    principalOutputs: [
+      'working/context/imessage-inventory.json',
+      'working/context/imessage-inventory-summary.md',
+    ],
+    readsSourceArchives: true,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
+  }),
+
+  define('imessage match-contacts', 'Match iMessage handles to unified macOS Contact cards using exact normalized values only.', [python('scripts/imessage_contact_match.py')], [], {
+    requiredInputs: [
+      'private-data/imessage/Messages/chat.db and snapshot sidecars',
+      'working/context/imessage-inventory.json',
+      'working/context/macos-contact-handle-index.json',
+      'Optional existing private-data/imessage/handle-person-map.json',
+    ],
+    principalOutputs: [
+      'working/context/imessage-contact-matches.json',
+      'working/context/imessage-contact-match-summary.md',
+    ],
+    readsSourceArchives: true,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
+  }),
+
+  define('imessage review-handles', 'Privately review only ambiguous, unmatched, non-contact, or manually overridden iMessage-handle exceptions by default.', [python('scripts/imessage_handle_review.py')], [], {
+    requiredInputs: [
+      'private-data/imessage/Messages/chat.db',
+      'Sibling chat.db-wal and chat.db-shm when present',
+      'working/context/imessage-inventory.json',
+      'working/context/imessage-contact-matches.json',
+      'Optional existing private-data/imessage/handle-person-map.json',
+    ],
+    principalOutputs: [
+      'private-data/imessage/handle-person-map.json',
+      'working/context/imessage-handle-review-summary.md',
+    ],
+    readsSourceArchives: true,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
+  }),
+
   define('deep-context resource-preflight', 'Validate local resources and source metadata before deep-context work.', [node('src/cli/deep-context-resource-preflight.ts')], ['deep-context:resource-preflight'], {
     readsSourceArchives: true,
     classification: 'internal',
@@ -314,6 +398,21 @@ export const MAIL_ARCHIVE_COMMANDS: readonly MailArchiveCommand[] = [
       'working/review-packets/mail-analysis-private-corresponded-most-*.zip',
       'working/review-packets/mail-analysis-private-corresponded-most-reviewed-*.zip',
     ],
+  }),
+  define('questions relationship-meaning-trial', 'Run the bounded two-person relationship-meaning trial from exact private bindings and existing derived authored-message streams.', [node('src/cli/analyze-relationship-meaning-trial.ts')], [], {
+    requiredInputs: [
+      'Hash-bound working/context/human-context.json and human-context-summary.md',
+      'Existing reviewed Question 1 overlay artifacts',
+      'Exact private address bindings supplied as command arguments',
+      'Existing derived Outlook and Gmail message indexes and message-content streams',
+    ],
+    principalOutputs: [
+      'working/answers/relationship-meaning-trial/',
+      'working/review-packets/mail-analysis-private-relationship-meaning-trial-*.zip',
+    ],
+    readsSourceArchives: false,
+    writesPrivateOutputs: true,
+    rerunnable: 'yes',
   }),
 
   define('report activity', 'Render the private masked activity report.', [node('src/cli/generate-activity-report.ts')], ['report:activity']),

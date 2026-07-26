@@ -41,7 +41,7 @@ void test('package exposes the small canonical command surface', async () => {
 });
 
 void test('catalog is unique, complete, and points to existing entry points', async () => {
-  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 75);
+  assert.equal(MAIL_ARCHIVE_COMMANDS.length, 82);
   assert.equal(
     new Set(MAIL_ARCHIVE_COMMANDS.map((entry) => entry.command)).size,
     MAIL_ARCHIVE_COMMANDS.length,
@@ -49,13 +49,92 @@ void test('catalog is unique, complete, and points to existing entry points', as
   const legacyNames = MAIL_ARCHIVE_COMMANDS.flatMap((entry) => entry.legacyScripts);
   assert.equal(new Set(legacyNames).size, legacyNames.length);
   for (const entry of MAIL_ARCHIVE_COMMANDS) {
-    assert.match(entry.command, /^[a-z][a-z0-9-]+ [a-z][a-z0-9-]+$/u);
+    assert.match(
+      entry.command,
+      /^[a-z][a-z0-9-]+ [a-z][a-z0-9-]+(?: [a-z][a-z0-9-]+)?$/u,
+    );
     assert.ok(entry.purpose.length > 10);
     assert.ok(entry.requiredInputs.length > 0);
     assert.ok(entry.principalOutputs.length > 0);
     assert.ok(entry.steps.length > 0);
     for (const step of entry.steps) await access(step.target);
   }
+});
+
+void test('human context interview is private, rerunnable, and archive-free', () => {
+  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
+    entry.command === 'context interview');
+  assert.ok(command);
+  assert.equal(command.readsSourceArchives, false);
+  assert.equal(command.writesPrivateOutputs, true);
+  assert.equal(command.rerunnable, 'yes');
+  assert.deepEqual(command.steps, [{
+    runtime: 'python3',
+    target: 'scripts/human_context_interview.py',
+    fixedArguments: [],
+    acceptsUserArguments: true,
+  }]);
+  assert.deepEqual(command.principalOutputs, [
+    'working/context/human-context.json',
+    'working/context/human-context-summary.md',
+  ]);
+});
+
+void test('relationship meaning trial is private, rerunnable, and archive-free', () => {
+  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
+    entry.command === 'questions relationship-meaning-trial');
+  assert.ok(command);
+  assert.equal(command.readsSourceArchives, false);
+  assert.equal(command.writesPrivateOutputs, true);
+  assert.equal(command.rerunnable, 'yes');
+  assert.deepEqual(command.steps, [{
+    runtime: 'node',
+    target: 'src/cli/analyze-relationship-meaning-trial.ts',
+    fixedArguments: [],
+    acceptsUserArguments: true,
+  }]);
+  assert.deepEqual(command.principalOutputs, [
+    'working/answers/relationship-meaning-trial/',
+    'working/review-packets/mail-analysis-private-relationship-meaning-trial-*.zip',
+  ]);
+});
+
+void test('iMessage inventory is private, rerunnable, and read-only source access', () => {
+  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
+    entry.command === 'imessage inventory');
+  assert.ok(command);
+  assert.equal(command.readsSourceArchives, true);
+  assert.equal(command.writesPrivateOutputs, true);
+  assert.equal(command.rerunnable, 'yes');
+  assert.deepEqual(command.steps, [{
+    runtime: 'python3',
+    target: 'scripts/imessage_inventory.py',
+    fixedArguments: [],
+    acceptsUserArguments: true,
+  }]);
+  assert.deepEqual(command.principalOutputs, [
+    'working/context/imessage-inventory.json',
+    'working/context/imessage-inventory-summary.md',
+  ]);
+});
+
+void test('iMessage handle review is private, rerunnable, and human-confirmed', () => {
+  const command = MAIL_ARCHIVE_COMMANDS.find((entry) =>
+    entry.command === 'imessage review-handles');
+  assert.ok(command);
+  assert.equal(command.readsSourceArchives, true);
+  assert.equal(command.writesPrivateOutputs, true);
+  assert.equal(command.rerunnable, 'yes');
+  assert.deepEqual(command.steps, [{
+    runtime: 'python3',
+    target: 'scripts/imessage_handle_review.py',
+    fixedArguments: [],
+    acceptsUserArguments: true,
+  }]);
+  assert.deepEqual(command.principalOutputs, [
+    'private-data/imessage/handle-person-map.json',
+    'working/context/imessage-handle-review-summary.md',
+  ]);
 });
 
 void test('all 99 former npm scripts have an exact migration', () => {

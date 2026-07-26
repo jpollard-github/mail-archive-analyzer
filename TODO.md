@@ -15,4 +15,12 @@
 - [ ] Keep causal, mood, health, treatment, relationship, work, and life-event interpretations clearly separated from observable archive evidence.
 - [ ] Define fail-closed exclusions before any authored-text analysis.
 
+## Local iMessage inventory
+
+- [x] Inventory the complete local Messages snapshot into ignored `working/context/` outputs with before/after database, WAL, and SHM SHA-256 reconciliation.
+- [x] Extract all readable public Mac Contacts fields privately and build an exact phone/email handle index.
+- [x] Automatically map exact unique iMessage values to unified Mac Contact cards and reserve human review for exceptions.
+- [ ] Review ambiguous and unmatched exceptions; Outlook/Gmail Contact matching remains deliberately deferred.
+- [ ] Keep body import out of scope until separately authorized; do not claim iCloud completeness, deletion, recoverability, or relationship meaning.
+
 The person-resolution candidate queue contains zero rows, so there is no candidate-review task. Completed chronological work and superseded tasks are preserved in the [historical project ledger](docs/history/project-ledger.md).

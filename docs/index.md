@@ -13,6 +13,10 @@ This page separates current operating guidance from project history.
 ## Current workflows
 
 - [Getting started](workflows/getting-started.md)
+- [Human context interview](workflows/human-context-interview.md)
+- [macOS Contacts extraction](workflows/macos-contacts-extraction.md)
+- [iMessage snapshot inventory](workflows/imessage-inventory.md)
+- [iMessage handle review](workflows/imessage-handle-review.md)
 - [Private review packets](workflows/private-review-packets.md)
 
 ## Current reference
